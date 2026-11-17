@@ -139,6 +139,8 @@ def test_latency_first_input_defaults() -> None:
     assert cfg.zones.hysteresis == 0.0
     assert cfg.zones.release_delay_ms == 0
     assert cfg.zones.min_dwell_ms == 0
+    assert cfg.zones.dead_zone == pytest.approx(0.06)
+    assert cfg.zones.hold_ms == 1500
     assert cfg.tracking.smoothing == pytest.approx(0.15)
     assert cfg.tracking.fast_motion == pytest.approx(0.05)
     assert cfg.tracking.hold_frames == 3
@@ -150,6 +152,8 @@ def test_latency_first_input_defaults() -> None:
     assert mapper.hysteresis == 0.0
     assert mapper.release_delay == 0.0
     assert mapper.min_dwell == 0.0
+    assert mapper.dead_zone == pytest.approx(0.06)
+    assert mapper.hold == pytest.approx(1.5)
     assert mapper.clamp is True
 
     gates = build_gates(cfg.zones)
@@ -162,7 +166,7 @@ def test_mapper_presses_on_the_frame_the_line_is_crossed() -> None:
     assert mapper.update(0.10, 0.0) == {0}
     # One frame later the hand is in zone 3: the key changes immediately.
     assert mapper.update(0.50, 1 / 25) == {3}
-    assert mapper.update(0.90, 2 / 25) == {5}
+    assert mapper.update(0.85, 2 / 25) == {5}
 
 
 def test_gate_presses_and_releases_on_the_crossing_frame() -> None:

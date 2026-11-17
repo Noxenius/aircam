@@ -32,6 +32,10 @@ class ZoneMapper:
     count: int = 6
     top: float = 0.06
     bottom: float = 0.94
+    # Strip at the bottom of the band with no tiles at all. A hand there holds
+    # nothing instead of being pinned to the last row, so lowering the hand out
+    # of the play area releases the key.
+    dead_zone: float = 0.06
     # Latency-first defaults: a zone change is applied on the frame it is seen.
     # Hysteresis, dwell and release delay are opt-in knobs for a steadier but
     # slower feel, not something the input path pays for by default.
@@ -39,9 +43,13 @@ class ZoneMapper:
     release_delay: float = 0.0
     min_dwell: float = 0.0
     lost_grace: float = 0.12
+    # A hand that stops in the air keeps its zone for this long. Resting at a
+    # height is a normal way to hold a note, and the landmark model drops a
+    # still hand, so stillness must not release the key on its own.
+    hold: float = 1.5
     simple: bool = False
-    # A hand above the top row or below the bottom row still belongs to the
-    # nearest row: reaching past the band must not drop the key.
+    # A hand above the top row still belongs to the first row: reaching past the
+    # band must not drop the key. The bottom is handled by ``dead_zone``.
     clamp: bool = True
 
     zone: int | None = None
@@ -55,6 +63,11 @@ class ZoneMapper:
         self.count = max(1, int(self.count))
         if not 0.0 <= self.top < self.bottom <= 1.0:
             raise ValueError("zone band must satisfy 0 <= top < bottom <= 1")
+        # The tiles have to keep some height, so the dead zone cannot eat the
+        # whole band.
+        self.dead_zone = min(
+            max(0.0, float(self.dead_zone)), max(0.0, self.bottom - self.top - 0.05)
+        )
         self.hysteresis = min(0.49, max(0.0, float(self.hysteresis)))
         self.release_delay = max(0.0, float(self.release_delay))
         self.min_dwell = max(0.0, float(self.min_dwell))
@@ -62,20 +75,29 @@ class ZoneMapper:
 
     # -- geometry ---------------------------------------------------------
 
+    @property
+    def tiles_bottom(self) -> float:
+        """Bottom edge of the last tile; below it is the dead zone."""
+
+        return self.bottom - self.dead_zone
+
     def position(self, y: float) -> float | None:
         """Continuous zone coordinate, 0.0 at the top of zone 0.
 
-        With ``clamp`` on (the default) a hand above or below the band is
-        pinned to the first or last row instead of being reported as out of
-        range. Reaching past the top row is a normal air gesture, and dropping
-        the key there reads as the input pausing itself.
+        With ``clamp`` on (the default) a hand above the band is pinned to the
+        first row instead of being reported as out of range: reaching past the
+        top row is a normal air gesture, and dropping the key there reads as the
+        input pausing itself. Below the last tile there is a dead zone with no
+        tiles, and a hand there holds nothing.
         """
 
-        if y < self.top or y > self.bottom:
+        if y > self.tiles_bottom:
+            return None
+        if y < self.top:
             if not self.clamp:
                 return None
-            y = min(self.bottom, max(self.top, y))
-        span = self.bottom - self.top
+            y = self.top
+        span = self.tiles_bottom - self.top
         return (y - self.top) / span * self.count
 
     def raw_zone(self, y: float) -> int | None:
@@ -91,7 +113,7 @@ class ZoneMapper:
     def zone_bounds(self, index: int) -> tuple[float, float]:
         """Image-space ``(top, bottom)`` of one zone."""
 
-        span = (self.bottom - self.top) / self.count
+        span = (self.tiles_bottom - self.top) / self.count
         start = self.top + index * span
         return start, start + span
 
@@ -117,8 +139,10 @@ class ZoneMapper:
             self._last_seen = now
 
         if y is None and self._last_seen is not None:
-            if (now - self._last_seen) > self.lost_grace:
-                # The hand has really gone; drop the zone immediately.
+            # A hand that stops in the air keeps its key: the detector drops a
+            # still hand, so silence is not the same as leaving. Only once the
+            # hold window has passed is the zone really gone.
+            if (now - self._last_seen) > max(self.lost_grace, self.hold):
                 self.zone = None
                 self._candidate = None
 

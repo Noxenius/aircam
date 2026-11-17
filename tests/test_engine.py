@@ -204,12 +204,13 @@ def test_rows_mode_follows_the_higher_hand_as_it_changes() -> None:
     assert presses == [keymap.key_code("."), keymap.key_code(",")]
 
 
-def test_rows_mode_keeps_the_last_row_when_the_hand_goes_past_it() -> None:
-    # 1.0 is below the band: it must clamp to the last row, not release.
+def test_rows_mode_releases_in_the_bottom_dead_zone() -> None:
+    # Below the last tile there is a dead zone with no tiles: the key releases
+    # instead of being pinned to the nearest row.
     engine, backend = make_rows_two_hand_engine([0.99] * 5, [0.99] * 5)
     assert engine.run() == 0
     presses = [entry[1] for entry in backend.log if entry[0] == "press"]
-    assert presses == [keymap.key_code("o")]
+    assert presses == []
     assert backend.held == set()
 
 
@@ -600,7 +601,7 @@ def test_the_side_tab_keeps_its_own_mapper() -> None:
     assert engine.side_mapper is not engine.mapper
     engine.tab = "side"
     engine._side_zones([], 1.0)
-    engine.side_mapper.update(0.95, 1.0)
+    engine.side_mapper.update(0.85, 1.0)
     assert engine.side_mapper.zone == 5
     assert engine.mapper.zone is None
 
@@ -656,6 +657,41 @@ def test_switching_tabs_does_not_write_to_the_bottom_left(monkeypatch) -> None:
     assert engine._handle_preview(image, [], None, set(), 100.0)
     assert engine.tab == "side"
     assert seen[-1] == ""
+
+
+def test_side_tab_releases_in_the_bottom_dead_zone() -> None:
+    from aircam.side import SideBlob
+
+    engine, _, _, _ = make_engine([0.0] * 4)
+    engine.tab = "side"
+    low = SideBlob(x=0.5, y=0.97, width=0.2, height=0.1, area=0.02)
+    assert engine._side_zones([low], 1.0) == set()
+    # Just inside the last tile it still presses.
+    tile = SideBlob(x=0.5, y=0.85, width=0.2, height=0.1, area=0.02)
+    assert engine._side_zones([tile], 1.1) == {5}
+
+
+def test_side_tab_holds_the_key_while_the_hand_stops() -> None:
+    from aircam.side import SideBlob
+
+    engine, _, _, _ = make_engine([0.0] * 4)
+    engine.tab = "side"
+    moving = SideBlob(x=0.5, y=0.5, width=0.2, height=0.1, area=0.02)
+    assert engine._side_zones([moving], 1.0) == {3}
+    # No blob at all for a second: the key is still held.
+    assert engine._side_zones([], 1.0 + engine.cfg.zones.hold / 2) == {3}
+    assert engine._side_zones([], 1.0 + engine.cfg.zones.hold + 0.1) == set()
+
+
+def test_rows_mode_holds_the_key_while_the_hand_stops() -> None:
+    # The tracker drops a still hand, so the mapper has to hold the zone for a
+    # moment or a hand resting at a height would lose its key.
+    engine, _, _, _ = make_engine([0.5] * 3)
+    assert engine._zones_for([], None, 100.0) == set()
+    engine.mapper.update(0.5, 100.0)
+    assert engine.mapper.zone == 3
+    assert engine._zones_for([], None, 100.0 + engine.cfg.zones.hold / 2) == {3}
+    assert engine._zones_for([], None, 100.0 + engine.cfg.zones.hold + 0.1) == set()
 
 
 def test_reload_detects_a_saved_config(tmp_path) -> None:

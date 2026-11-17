@@ -6,7 +6,8 @@ from aircam.mapper import ZoneMapper, diff_keys
 
 
 def mapper(**kwargs) -> ZoneMapper:
-    base = dict(count=6, top=0.0, bottom=1.0, hysteresis=0.0, release_delay=0.0, min_dwell=0.0)
+    base = dict(count=6, top=0.0, bottom=1.0, dead_zone=0.0, hysteresis=0.0,
+                release_delay=0.0, min_dwell=0.0, hold=0.0)
     base.update(kwargs)
     return ZoneMapper(**base)
 
@@ -20,11 +21,16 @@ def test_raw_zone_splits_the_band_evenly() -> None:
     assert m.raw_zone(1.0) == 5
 
 
-def test_outside_the_band_clamps_to_the_nearest_row() -> None:
+def test_above_the_band_clamps_to_the_first_row() -> None:
     m = mapper(top=0.2, bottom=0.8)
     assert m.raw_zone(0.1) == 0
-    assert m.raw_zone(0.9) == 5
     assert m.raw_zone(0.5) == 3
+
+
+def test_below_the_band_is_out_of_range() -> None:
+    # The bottom is not clamped: past the last tile there are no tiles at all.
+    m = mapper(top=0.2, bottom=0.8)
+    assert m.raw_zone(0.9) is None
 
 
 def test_clamping_can_be_disabled() -> None:
@@ -34,12 +40,33 @@ def test_clamping_can_be_disabled() -> None:
     assert m.raw_zone(0.5) == 3
 
 
-def test_reaching_past_the_last_row_keeps_its_key() -> None:
+def test_reaching_past_the_first_row_keeps_its_key() -> None:
     m = mapper(top=0.2, bottom=0.8)
-    assert m.update(0.75, 0.0) == {5}
-    # Past the bottom of the band: the last row stays held, no gap.
-    assert m.update(0.99, 0.1) == {5}
-    assert m.update(1.0, 0.2) == {5}
+    assert m.update(0.25, 0.0) == {0}
+    # Above the band: the first row stays held, no gap.
+    assert m.update(0.05, 0.1) == {0}
+    assert m.update(0.0, 0.2) == {0}
+
+
+def test_the_dead_zone_holds_nothing() -> None:
+    # The strip below the last tile has no tiles, so a hand there releases
+    # instead of being pinned to the nearest row.
+    m = mapper(top=0.1, bottom=0.9, dead_zone=0.1)
+    assert m.update(0.5, 0.0) == {3}
+    assert m.update(0.85, 0.1) == set()
+    assert m.update(0.89, 0.2) == set()
+    # Back into the tiles: the key comes straight back.
+    assert m.update(0.5, 0.3) == {3}
+
+
+def test_the_dead_zone_is_not_a_tile() -> None:
+    m = mapper(top=0.0, bottom=1.0, dead_zone=0.2)
+    assert m.tiles_bottom == pytest.approx(0.8)
+    assert m.raw_zone(0.79) == 5
+    assert m.raw_zone(0.81) is None
+    # The six tiles share the space above the dead zone, not the whole band.
+    assert m.zone_bounds(5)[1] == pytest.approx(0.8)
+    assert m.zone_bounds(0)[0] == pytest.approx(0.0)
 
 
 def test_zone_bounds_are_contiguous() -> None:
@@ -54,11 +81,22 @@ def test_update_holds_exactly_one_zone() -> None:
     assert m.update(0.95, 0.1) == {5}
 
 
-def test_hand_loss_releases_after_grace() -> None:
-    m = mapper(lost_grace=0.1)
+def test_hand_loss_releases_after_the_hold() -> None:
+    # A hand that stops in the air keeps its key for the hold window, because
+    # the detector drops a still hand.
+    m = mapper(lost_grace=0.1, hold=1.5)
     assert m.update(0.5, 1.0) == {3}
     assert m.update(None, 1.05) == {3}
-    assert m.update(None, 1.3) == set()
+    assert m.update(None, 2.0) == {3}
+    assert m.update(None, 2.6) == set()
+
+
+def test_a_still_hand_keeps_its_zone_until_the_hold_expires() -> None:
+    m = mapper(hold=1.0)
+    assert m.update(0.5, 0.0) == {3}
+    # No new position for a second: still held.
+    assert m.update(None, 0.9) == {3}
+    assert m.update(None, 1.1) == set()
 
 
 def test_release_delay_keeps_the_old_zone_held() -> None:

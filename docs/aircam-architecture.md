@@ -142,11 +142,12 @@ custom model. `AIRCAM_MODEL` overrides the cache path.
 
 ## Preview
 
-`render()` draws the band, per-zone key chips, the held-zone highlight, every
-hand (`CONNECTIONS` skeleton, extra ring when stale or weak), ghost hands when
-nothing is detected, and a HUD with FPS, inference time, backend, mode and
-status. The HUD box is a fixed size and position — `hud_box()` sizes it for the
-tallest line count the tab can reach — and starts a gap below the tab strip.
+`render()` draws the band, per-zone key chips, the held-zone highlight, the
+hatched dead zone below the last tile, every hand (`CONNECTIONS` skeleton, extra
+ring when stale or weak), ghost hands when nothing is detected, and a HUD with
+FPS, inference time, backend, mode and status. The HUD box is a fixed size and
+position — `hud_box()` sizes it for the tallest line count the tab can reach —
+and starts a gap below the tab strip.
 `Preview.show()` returns `(open, key)`; the engine maps `\`/`q`/`esc` to
 quit, `/` to pause, `c` to calibrate, `h` to toggle the skeleton and `m` to
 mirror in `hands` mode. The window is created with `WINDOW_GUI_NORMAL`, which

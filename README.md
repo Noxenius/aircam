@@ -95,7 +95,10 @@ special hardware.
   release delay in the default path - those exist as opt-in knobs
   (`zones.hysteresis`, `zones.min_dwell_ms`, `zones.release_delay_ms`) for a
   steadier but slower feel. Accuracy of the skeleton, the frame size and the
-  colour conversion are all sacrificed for rate.
+  colour conversion are all sacrificed for rate. A hand that stops in the air
+  keeps its key for `zones.hold_ms`, and the untiled strip at the bottom of the
+  band (`zones.dead_zone`) holds nothing at all, so lowering the hand out of the
+  play area is how you release.
 * **Works from a sideways camera.** A hand seen edge-on is what the landmark
   model is worst at, so when a pass finds nothing the frame is retried turned 90
   and 270 degrees. The orientation that worked is remembered, so a player who
@@ -262,6 +265,8 @@ the effective values. The interesting knobs:
 | `zones` | `hysteresis` | sticky band around a boundary (`0` = press on the crossing frame) |
 | `zones` | `min_dwell_ms` | how long a new row must persist (`0` = instant) |
 | `zones` | `release_delay_ms` | how long a left row stays held (`0` = release instantly) |
+| `zones` | `dead_zone` | untiled strip at the bottom of the band; a hand there holds nothing |
+| `zones` | `hold_ms` | how long a hand that stops in the air keeps its key |
 | `output` | `backend` | `uinput` (default), `ydotool` or `dry-run` |
 | `output` | `phys` | Phys string reported by the virtual device (best effort) |
 | `ui` | `preview` | show the preview window |

@@ -4,8 +4,8 @@ Everything needed to pick this up again later: what it is, how it is installed,
 how one camera frame becomes a held key, every tuning knob, what was measured,
 and what is still broken.
 
-Version at time of writing: **0.6.1** (`eacad16` for 0.6.0 plus the HUD
-polish). Test suite: **195 passed**, `pyflakes` clean.
+Version at time of writing: **0.7.0** (`eacad16` for 0.6.0 plus the HUD
+polish). Test suite: **202 passed**, `pyflakes` clean.
 
 - Source: [`src/aircam/`](../src/aircam/)
 - User-facing docs: [`README.md`](../README.md)
@@ -222,6 +222,8 @@ clamped/validated in `__post_init__`.
 | `hysteresis` | `0.0` | sticky band; `0` = press on the crossing frame |
 | `release_delay_ms` | `0` | `0` = release instantly |
 | `min_dwell_ms` | `0` | `0` = accept a new row immediately |
+| `dead_zone` | `0.06` | untiled strip at the bottom; a hand there holds nothing |
+| `hold_ms` | `1500` | how long a hand that stops in the air keeps its key |
 | `mode` | `"rows"` | `rows` or `hands` |
 | `left_key` / `right_key` | `"a"` / `"b"` | two-hand mode |
 | `threshold` | `0.5` | two-hand press line |
@@ -256,7 +258,11 @@ clamped/validated in `__post_init__`.
 
 The default path is deliberately undebounced: the key changes on the frame the
 hand line enters a tile. `hysteresis`, `min_dwell_ms` and `release_delay_ms` are
-opt-in steadiness knobs that each cost latency.
+opt-in steadiness knobs that each cost latency. Two knobs are on by default:
+`hold_ms` keeps a zone held when the hand stops in the air (the landmark model
+drops a still hand, so silence must not release), and `dead_zone` is an untiled
+strip at the bottom of the band where a hand holds nothing at all, so lowering
+the hand out of the play area releases instead of pinning to the last row.
 
 ---
 
@@ -487,8 +493,8 @@ that a regression; aircam alone sustains the numbers above.
 ```bash
 /tmp/opencode/flakevenv/bin/python -m pyflakes src tests
 SP=$(ls -d ~/.local/share/aircam/venv/lib/python*/site-packages)
-PYTHONPATH="$SP" python3 -m pytest -q                # 195 passed
-~/.local/bin/aircam --version                       # aircam 0.6.1
+PYTHONPATH="$SP" python3 -m pytest -q                # 202 passed
+~/.local/bin/aircam --version                       # aircam 0.7.0
 systemctl --user is-active aircam.service           # active
 ```
 
@@ -560,10 +566,12 @@ Tests that pin the behaviour described above:
 | 0.5.1 | crossing identity: both hands stay registered through a height crossing |
 | 0.6.0 | side tab: frame-difference movement input, highest blob wins, hold at height |
 | 0.6.1 | fixed-size HUD box, spaced below the tabs, fading calibration/skeleton notice |
+| 0.7.0 | hold a stopped hand's key; untiled bottom dead zone releases instead of clamping |
 
-Commits: `eacad16` (0.6.0 side tab), `6077c17` (0.5.1), `60a88c8` (crossing),
-`743de07` (0.5.0), `a9e63af` (optical flow), `9625162` (pause/quit + motion
-guess), `3a717fa` (pause `\`), `e4428fb` (two-hand/ghost/pad/no self-pause).
+Commits: `f552986` (0.6.1 HUD), `eacad16` (0.6.0 side tab), `6077c17` (0.5.1),
+`60a88c8` (crossing), `743de07` (0.5.0), `a9e63af` (optical flow),
+`9625162` (pause/quit + motion guess), `3a717fa` (pause `\`), `e4428fb`
+(two-hand/ghost/pad/no self-pause).
 
 ---
 

@@ -160,9 +160,11 @@ class Engine:
             count=cfg.zones.count,
             top=cfg.zones.top,
             bottom=cfg.zones.bottom,
+            dead_zone=cfg.zones.dead_zone,
             hysteresis=cfg.zones.hysteresis,
             release_delay=cfg.zones.release_delay,
             min_dwell=cfg.zones.min_dwell,
+            hold=cfg.zones.hold,
             simple=cfg.zones.simple,
         )
 

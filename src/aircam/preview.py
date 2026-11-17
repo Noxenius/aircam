@@ -81,6 +81,7 @@ def draw_zones(img: np.ndarray, mapper: ZoneMapper, held: set[int],
     height, width = img.shape[:2]
     band_top = int(mapper.top * height)
     band_bottom = int(mapper.bottom * height)
+    tiles_bottom = int(mapper.tiles_bottom * height)
     tile_w = max(72, min(150, width // 4))
     tile_x0 = max(0, width - tile_w - 6)
     for index in range(mapper.count):
@@ -115,6 +116,18 @@ def draw_zones(img: np.ndarray, mapper: ZoneMapper, held: set[int],
                       colour, 2 if active else 1)
         _text(img, chip, (tile_x0 + 5, y_top + th + 4), scale,
               WHITE if active else colour, 2 if active else 1)
+    if tiles_bottom < band_bottom:
+        # The dead zone has no tiles: shade it so it reads as "nothing here"
+        # rather than as a row that is somehow missing.
+        overlay = img.copy()
+        cv2.rectangle(overlay, (0, tiles_bottom), (width, band_bottom),
+                      (30, 30, 30), -1)
+        cv2.addWeighted(overlay, 0.55, img, 0.45, 0, img)
+        step = max(10, width // 24)
+        for x in range(-height, width, step):
+            cv2.line(img, (x, tiles_bottom), (x + (band_bottom - tiles_bottom),
+                                             band_bottom), DIM, 1)
+        cv2.line(img, (0, tiles_bottom), (width, tiles_bottom), GREY, 1)
     cv2.line(img, (0, band_bottom), (width, band_bottom), GREY, 1)
     # Outline the whole band once so the play area is obvious.
     cv2.rectangle(img, (1, band_top), (width - 2, band_bottom), DIM, 1)

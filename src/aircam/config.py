@@ -163,12 +163,19 @@ class ZoneConfig:
     count: int = 6
     top: float = 0.06
     bottom: float = 0.94
+    # Strip at the bottom of the band with no tiles at all. A hand there holds
+    # nothing instead of being pinned to the last row, so lowering the hand out
+    # of the play area releases the key.
+    dead_zone: float = 0.06
     keys: list[str] = field(default_factory=lambda: list(DEFAULT_AIR_KEYS))
     simple: bool = False
     simple_key: str = "space"
     hysteresis: float = 0.0
     release_delay_ms: int = 0
     min_dwell_ms: int = 0
+    # How long a hand that stops in the air keeps its key. Resting at a height
+    # is a normal way to hold a note, and the landmark model drops a still hand.
+    hold_ms: int = 1500
     mode: str = "rows"
     left_key: str = "a"
     right_key: str = "b"
@@ -184,9 +191,15 @@ class ZoneConfig:
         self.bottom = min(1.0, max(0.05, float(self.bottom)))
         if self.bottom - self.top < 0.1:
             raise ValueError("zones.bottom must be at least 0.1 below zones.top")
+        # The dead zone cannot swallow the tiles: leave at least 5% for them.
+        self.dead_zone = min(
+            max(0.0, float(self.dead_zone)),
+            max(0.0, self.bottom - self.top - 0.05),
+        )
         self.hysteresis = min(0.2, max(0.0, float(self.hysteresis)))
         self.release_delay_ms = max(0, int(self.release_delay_ms))
         self.min_dwell_ms = max(0, int(self.min_dwell_ms))
+        self.hold_ms = min(10000, max(0, int(self.hold_ms)))
         self.threshold = min(0.95, max(0.05, float(self.threshold)))
         self.keys = [str(k) for k in self.keys]
         if len(self.keys) != self.count:
@@ -205,6 +218,10 @@ class ZoneConfig:
     @property
     def min_dwell(self) -> float:
         return self.min_dwell_ms / 1000.0
+
+    @property
+    def hold(self) -> float:
+        return self.hold_ms / 1000.0
 
     def with_keys(self, keys: list[str]) -> "ZoneConfig":
         return replace(self, keys=keys, count=len(keys))
