@@ -143,3 +143,26 @@ def test_uinput_skips_a_noop_transition(monkeypatch) -> None:
     kb._held = set()
     kb.set_state(set(), set())
     assert written == []
+
+
+def test_uinput_advertises_the_full_keyboard_block() -> None:
+    """udev only tags ``ID_INPUT_KEYBOARD`` for a full ``KEY_ESC..KEY_D`` block.
+
+    Without that tag libinput ignores the device and Wine's winebus falls back
+    to a HID keypad, so the game's ``GetAsyncKeyState`` polling never sees us.
+    """
+
+    from aircam import output as output_mod
+
+    keys = output_mod.advertised_keys(codes("b", "n", "c", "v", "z", "x"))
+
+    assert set(range(1, 32)) <= set(keys)
+    # Word 0 of the key bitmap must satisfy udev's 0xFFFFFFFE mask.
+    word0 = 0
+    for code in keys:
+        if code < 64:
+            word0 |= 1 << code
+    assert word0 & 0xFFFFFFFE == 0xFFFFFFFE
+    assert keys == sorted(set(keys))
+    for name in ("b", "n", "c", "v", "z", "x", "space"):
+        assert keymap.key_code(name) in keys

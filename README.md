@@ -384,6 +384,18 @@ user is in the `video` group, and pass `--camera N` if the index is not 0.
 that existed at launch, or ignore synthetic devices. Start `aircam` first, or
 use the `ydotool` backend (`sudo apt install ydotool`, run `ydotoold`).
 
+Under Wine, check that udev tagged the virtual keyboard as a keyboard:
+
+```bash
+udevadm info --query=property --name=/dev/input/eventN | grep ID_INPUT
+```
+
+It must print `ID_INPUT_KEYBOARD=1`. Without that tag libinput ignores the node
+and Wine's winebus exposes it as a HID keypad, so `GetAsyncKeyState` in the
+game's `chuniio` never sees the keys even though `evtest` and `xev` do. aircam
+advertises the whole `KEY_ESC..KEY_D` block for exactly this reason; if the tag
+is missing, you are running a build older than 0.8.3.
+
 **Tracking is jittery** - raise `tracking.smoothing`, raise
 `zones.hysteresis`, raise `zones.min_dwell_ms`, or calibrate. **Tracking is
 laggy** - lower `camera.width`/`height`, lower `tracking.max_width`, set

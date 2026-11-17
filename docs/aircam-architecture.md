@@ -128,11 +128,17 @@ air keys down at the same time. `release_all()` is called on pause, on quit, on
 reload, on reconnect and on any exception path.
 
 `UinputKeyboard` opens `/dev/uinput`, sets `EV_KEY` plus one `UI_SET_KEYBIT` per
-configured key, sets `EV_REP`, calls `UI_DEV_SETUP` + `UI_DEV_CREATE`, and writes
-`struct.pack("llHHi", …)` events. Every transition of one frame is batched into
-a single `SYN_REPORT` by `set_state`. It sleeps briefly after creation so udev
-registers the node before the first event, and destroys the device on `close()`.
-`event_node()` locates the resulting `/dev/input/eventN` for `doctor --probe`.
+advertised key, sets `EV_REP`, calls `UI_DEV_SETUP` + `UI_DEV_CREATE`, and writes
+`struct.pack("llHHi", …)` events. The advertised set is `advertised_keys()`:
+the configured keys plus the whole `KEY_ESC..KEY_D` block (`1..31`). udev's
+`input_id` builtin only tags a node `ID_INPUT_KEYBOARD` when word 0 of the key
+bitmap covers `0xFFFFFFFE`; without that tag libinput never treats the device as
+a keyboard and Wine's winebus falls back to `HID_USAGE_GENERIC_KEYPAD`, so
+`GetAsyncKeyState` in the game's chuniio never sees our keys. Every transition of
+one frame is batched into a single `SYN_REPORT` by `set_state`. It sleeps briefly
+after creation so udev registers the node before the first event, and destroys
+the device on `close()`. `event_node()` locates the resulting `/dev/input/eventN`
+for `doctor --probe`.
 
 ## Model handling
 

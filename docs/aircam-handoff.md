@@ -4,9 +4,9 @@ Everything needed to pick this up again later: what it is, how it is installed,
 how one camera frame becomes a held key, every tuning knob, what was measured,
 and what is still broken.
 
-Version at time of writing: **0.8.2** (`eacad16` for 0.6.0 plus the HUD
+Version at time of writing: **0.8.3** (`eacad16` for 0.6.0 plus the HUD
 polish, the segatools keys, the indefinite hold, the single-row rule and the
-free preview controls). Test suite: **209 passed**, `pyflakes` clean.
+free preview controls). Test suite: **210 passed**, `pyflakes` clean.
 
 - Source: [`src/aircam/`](../src/aircam/)
 - User-facing docs: [`README.md`](../README.md)
@@ -496,8 +496,8 @@ that a regression; aircam alone sustains the numbers above.
 ```bash
 /tmp/opencode/flakevenv/bin/python -m pyflakes src tests
 SP=$(ls -d ~/.local/share/aircam/venv/lib/python*/site-packages)
-PYTHONPATH="$SP" python3 -m pytest -q                # 209 passed
-~/.local/bin/aircam --version                       # aircam 0.8.2
+PYTHONPATH="$SP" python3 -m pytest -q                # 210 passed
+~/.local/bin/aircam --version                       # aircam 0.8.3
 systemctl --user is-active aircam.service           # active
 ```
 
@@ -574,6 +574,7 @@ Tests that pin the behaviour described above:
 | 0.8.0 | segatools air keys (`b n c v z x`), calibrate moved to `k`, highest hand always wins, indefinite hold |
 | 0.8.1 | one row at a time: a top tile ignores the rows below it, per-blob side hold |
 | 0.8.2 | preview controls moved off every segatools binding (`q` no longer quits) |
+| 0.8.3 | advertise `KEY_ESC..KEY_D` so udev tags the node `ID_INPUT_KEYBOARD` and Wine maps it to a keyboard, not a keypad |
 
 Commits: `f552986` (0.6.1 HUD), `eacad16` (0.6.0 side tab), `6077c17` (0.5.1),
 `60a88c8` (crossing), `743de07` (0.5.0), `a9e63af` (optical flow),

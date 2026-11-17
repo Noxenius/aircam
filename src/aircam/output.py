@@ -42,6 +42,25 @@ SYN_REPORT = 0
 ABS_MAX = 0x3F
 KEY_MAX = 0x2FF
 
+# KEY_ESC (1) .. KEY_D (31). udev's input_id builtin only tags a device
+# ``ID_INPUT_KEYBOARD`` when word 0 of its key bitmap has every bit in
+# 0xFFFFFFFE set, i.e. the full alphabetic block is advertised. Without that
+# tag libinput never makes it a keyboard, and Wine's winebus maps the device to
+# a HID keypad instead of a keyboard, so ``GetAsyncKeyState`` in the game's
+# chuniio never sees our keys. Advertising the block costs nothing: we only
+# ever emit the handful of codes we actually press.
+KEYBOARD_KEY_BLOCK = tuple(range(1, 32))
+
+
+def advertised_keys(keys: list[int] | None) -> list[int]:
+    """Every key code the virtual keyboard advertises, sorted and deduplicated.
+
+    The full ``KEY_ESC..KEY_D`` block is always included so udev tags the device
+    as a keyboard; the codes we actually press are added on top.
+    """
+
+    return sorted({keymap.key_code("space"), *KEYBOARD_KEY_BLOCK, *(keys or [])})
+
 # struct input_event is 24 bytes on 64-bit Linux: two timevals, then the event.
 EVENT = struct.Struct("llHHi")
 
@@ -126,7 +145,7 @@ class UinputKeyboard(KeyboardBackend):
         self._phys = phys[: UINPUT_MAX_NAME_SIZE - 1]
         self._fd: int | None = None
         self._held: set[int] = set()
-        self._keys = sorted({keymap.key_code("space"), *(keys or [])})
+        self._keys = advertised_keys(keys)
         self._open()
 
     def _open(self) -> None:
