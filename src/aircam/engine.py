@@ -22,9 +22,8 @@ PAUSE_KEY = "/"
 # virtual keyboard types into the focused window (usually the preview) and the
 # game's own input path can type the same keys back. segatools' backflow config
 # binds IR_0..IR_5 to ``z x c v b n`` and the 32 slider cells to
-# ``a s d f g h j k l q w e r t y u`` (two cells per key), so the only letters
-# left are ``i m o p``. Pause and quit are the two punctuation keys, which no
-# binding uses.
+# ``a s d f g h j k l q w e r t y u`` (two cells per key), so every letter is
+# spoken for. The controls therefore live in the free punctuation keys.
 SEGATOOLS_IR_KEYS = ("z", "x", "c", "v", "b", "n")
 SEGATOOLS_SLIDER_KEYS = (
     "a", "s", "d", "f", "g", "h", "j", "k", "l", "q",
@@ -34,10 +33,13 @@ PAUSE_KEYS = ("/",)
 QUIT_KEY = "\\"
 # ``q`` is slider cell 19/20, so it quit aircam mid-song and had to go.
 QUIT_KEYS = ("\\", "esc")
-CALIBRATE_KEY = "i"
-SKELETON_KEY = "o"
+# The preview only ever sees ASCII 32..126 plus Esc (``cv2.waitKey(1) & 0xFF``),
+# so the controls live in the punctuation rows: ``.`` ``'`` ``;`` are free in
+# segatools and backflow, and none of them is an air row or a slider cell.
+CALIBRATE_KEY = "'"
+SKELETON_KEY = ";"
 MIRROR_KEY = "m"
-TAB_KEY = "p"
+TAB_KEY = "."
 
 # Every character the preview reacts to. Kept together so a test can prove none
 # of them is a chunithm binding.

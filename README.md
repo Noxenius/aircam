@@ -66,7 +66,7 @@ special hardware.
   region picks the row, and a region that stops moving keeps its height held
   for `side.hold_frames` frames, so resting a hand at a height holds the key.
   Each region is held on its own, so a still hand at the top keeps its row
-  while the other hand keeps moving below it. `p` in the preview switches
+  while the other hand keeps moving below it. `.` in the preview switches
   tabs (or start on it with `--tab side`).
   The two tabs are independent: the side tab has its own frame history, blobs
   and mapper, and the front detection is untouched while it is showing.
@@ -152,8 +152,8 @@ aircam run                                       # starts tracking
 ```
 
 `aircam` downloads the ~8 MB hand model on first run. Press `\` (or `Esc`) in the
-preview to quit, `/` to pause output, `p` to switch between the front and side
-tabs, `i` to recalibrate the height band and `o` to toggle the skeleton. In
+preview to quit, `/` to pause output, `.` to switch between the front and side
+tabs, `'` to recalibrate the height band and `;` to toggle the skeleton. In
 two-hand mode `m` flips left and right. Every control is deliberately off the
 keys chunithm binds, so none of them can fire mid-song (see
 [Preview controls](#preview-controls)).
@@ -200,16 +200,20 @@ focused window and a control that is also a game key would fire mid-song:
 | --- | --- |
 | `/` | pause / resume output |
 | `\` or `Esc` | quit |
-| `p` | switch front / side tab |
-| `i` | recalibrate the height band |
-| `o` | toggle the skeleton |
+| `.` | switch front / side tab |
+| `'` | recalibrate the height band |
+| `;` | toggle the skeleton |
 | `m` | swap left/right (two-hand mode) |
 
 segatools' backflow config takes `z x c v b n` for `IR_0..IR_5` and
-`a s d f g h j k l q w e r t y u` for the 32 slider cells, so the only letters
-left are `i`, `m`, `o` and `p`. `q` used to quit aircam and is a slider cell, so
-it no longer does. `tests/test_engine.py::test_no_preview_control_is_a_chunithm_binding`
+`a s d f g h j k l q w e r t y u` for the 32 slider cells, so **every letter is
+bound** and the controls live in the free punctuation keys. `q` used to quit
+aircam and is a slider cell, so it no longer does. `tests/test_engine.py::test_no_preview_control_is_a_chunithm_binding`
 guards the rule.
+
+The preview reads keys through `cv2.waitKey(1) & 0xFF`, so only printable ASCII
+and `Esc` ever reach it — arrow keys, function keys and the keypad cannot be
+used as controls even though the game leaves them free.
 
 ## Height line and tiles
 

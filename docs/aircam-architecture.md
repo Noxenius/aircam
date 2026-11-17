@@ -85,7 +85,7 @@ frame ─► grey ─► blur ─► absdiff(previous) ─► threshold ─► o
 Only the highest moving blob drives a key, the same rule as the front path, so
 a lower hand cannot double a note. A blob that stops moving keeps its last
 height for `side.hold_frames` frames, which is what holds the key while a hand
-rests at a height. `Engine.tab` selects the path; `p` switches it and releases
+rests at a height. `Engine.tab` selects the path; `.` switches it and releases
 every key first. The side tab has its own `SideTracker`, its own `ZoneMapper`
 (`side_mapper`) and its own frame history, so the front detection, mapper,
 gates and hold-over state are never touched while it is showing.

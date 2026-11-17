@@ -7,7 +7,10 @@ from aircam import keymap
 from aircam.camera import CameraError, Frame
 from aircam.config import Config
 from aircam.engine import (
+    CALIBRATE_KEY,
     CONTROL_KEYS,
+    SKELETON_KEY,
+    TAB_KEY,
     Calibration,
     Engine,
     PAUSE_KEYS,
@@ -319,6 +322,17 @@ def test_pause_is_slash_and_quit_is_backslash() -> None:
     assert "p" not in PAUSE_KEYS
     # `q` is slider cell 19/20 in segatools, so it must not quit any more.
     assert "q" not in QUIT_KEYS
+
+
+def test_preview_controls_are_free_punctuation() -> None:
+    engine, _ = make_rows_two_hand_engine([0.5] * 2, [None] * 2)
+    assert (TAB_KEY, CALIBRATE_KEY, SKELETON_KEY) == (".", "'", ";")
+    # Every control must be reachable from ``cv2.waitKey``: printable ASCII or
+    # Esc. Arrow keys and F-keys never reach the preview.
+    for key in CONTROL_KEYS:
+        assert key == "esc" or (len(key) == 1 and 32 <= ord(key) < 127), key
+    for key in (TAB_KEY, CALIBRATE_KEY, SKELETON_KEY):
+        assert engine._is_air_key(key) is False
 
 
 def test_no_preview_control_is_a_chunithm_binding() -> None:
@@ -658,9 +672,9 @@ def test_the_skeleton_notice_fades_after_a_moment(monkeypatch) -> None:
     engine.cfg.ui.preview_fps = 0.0
     image = np.zeros((48, 64, 3), np.uint8)
 
-    # 'h' toggles the skeleton; the notice lands in the corner on the next
+    # ';' toggles the skeleton; the notice lands in the corner on the next
     # frame, because the key is handled after this frame is already drawn.
-    engine.preview.key = "o"
+    engine.preview.key = ";"
     assert engine._handle_preview(image, [], None, set(), 100.0)
     engine.preview.key = None
     assert engine._handle_preview(image, [], None, set(), 100.05)
@@ -689,7 +703,7 @@ def test_switching_tabs_does_not_write_to_the_bottom_left(monkeypatch) -> None:
     engine.cfg.ui.preview_fps = 0.0
     image = np.zeros((48, 64, 3), np.uint8)
 
-    engine.preview.key = "p"
+    engine.preview.key = "."
     assert engine._handle_preview(image, [], None, set(), 100.0)
     assert engine.tab == "side"
     assert seen[-1] == ""

@@ -321,9 +321,9 @@ def draw_hud(img: np.ndarray, state: OverlayState, top: int = 0) -> None:
         colour = RED if state.paused else WHITE
         _text(img, line, (pad, top + pad + line_h - 4 + i * line_h), scale, colour, 1)
 
-    legend = "/ pause  p tab  i calibrate  o skeleton  \\ quit"
+    legend = "/ pause  . tab  ' calibrate  ; skeleton  \\ quit"
     if state.mode == "hands":
-        legend = "/ pause  p tab  i calibrate  o skeleton  m mirror  \\ quit"
+        legend = "/ pause  . tab  ' calibrate  ; skeleton  m mirror  \\ quit"
     legend_scale = 0.45 if width >= 480 else 0.32
     (tw, th), base = cv2.getTextSize(legend, FONT, legend_scale, 1)
     lx = max(pad, width - tw - pad)

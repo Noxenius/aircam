@@ -4,9 +4,9 @@ Everything needed to pick this up again later: what it is, how it is installed,
 how one camera frame becomes a held key, every tuning knob, what was measured,
 and what is still broken.
 
-Version at time of writing: **0.8.3** (`eacad16` for 0.6.0 plus the HUD
+Version at time of writing: **0.8.4** (`eacad16` for 0.6.0 plus the HUD
 polish, the segatools keys, the indefinite hold, the single-row rule and the
-free preview controls). Test suite: **210 passed**, `pyflakes` clean.
+free preview controls). Test suite: **211 passed**, `pyflakes` clean.
 
 - Source: [`src/aircam/`](../src/aircam/)
 - User-facing docs: [`README.md`](../README.md)
@@ -251,7 +251,7 @@ clamped/validated in `__post_init__`.
 | key | default | notes |
 | --- | --- | --- |
 | `preview` | `true` | |
-| `show_skeleton` | `true` | `o` toggles it |
+| `show_skeleton` | `true` | `;` toggles it |
 | `window` | `"aircam"` | |
 | `scale` | `1.0` | `0.25 .. 2.0` |
 | `preview_fps` | `30.0` | redraw rate; `0` = every frame |
@@ -423,7 +423,7 @@ frame ─► grey ─► blur ─► absdiff(previous) ─► threshold ─► o
 Only the highest moving blob drives a key, so a lower hand cannot double a
 note. A blob that stops moving keeps its last height for `side.hold_frames`
 frames, which holds the key while a hand rests at a height. `Engine.tab`
-selects the path; `p` switches it and releases every key first. The side tab
+selects the path; `.` switches it and releases every key first. The side tab
 owns its `SideTracker`, its `ZoneMapper` (`side_mapper`) and its frame history,
 so the front detection, mapper, gates and hold-over state are untouched while
 it is showing.
@@ -439,7 +439,7 @@ only for calibration and skeleton notices, and it fades after
 `NOTICE_SECONDS`. The window uses `WINDOW_NORMAL | WINDOW_GUI_NORMAL`, which
 removes the Qt toolbar (pan/zoom/save) and status bar.
 
-Keys: `/` pause, `p` switch tab, `i` calibrate, `o` skeleton, `m` mirror (hands
+Keys: `/` pause, `.` switch tab, `'` calibrate, `;` skeleton, `m` mirror (hands
 mode only), `\` quit (also `Esc`). The engine ignores any character that is
 one of its own air keys (`_is_air_key` / `_collect_air_codes`), because the
 virtual keyboard types into the focused window — usually the preview.
@@ -496,8 +496,8 @@ that a regression; aircam alone sustains the numbers above.
 ```bash
 /tmp/opencode/flakevenv/bin/python -m pyflakes src tests
 SP=$(ls -d ~/.local/share/aircam/venv/lib/python*/site-packages)
-PYTHONPATH="$SP" python3 -m pytest -q                # 210 passed
-~/.local/bin/aircam --version                       # aircam 0.8.3
+PYTHONPATH="$SP" python3 -m pytest -q                # 211 passed
+~/.local/bin/aircam --version                       # aircam 0.8.4
 systemctl --user is-active aircam.service           # active
 ```
 
@@ -575,6 +575,7 @@ Tests that pin the behaviour described above:
 | 0.8.1 | one row at a time: a top tile ignores the rows below it, per-blob side hold |
 | 0.8.2 | preview controls moved off every segatools binding (`q` no longer quits) |
 | 0.8.3 | advertise `KEY_ESC..KEY_D` so udev tags the node `ID_INPUT_KEYBOARD` and Wine maps it to a keyboard, not a keypad |
+| 0.8.4 | preview controls moved to free punctuation: `.` tab, `'` calibrate, `;` skeleton |
 
 Commits: `f552986` (0.6.1 HUD), `eacad16` (0.6.0 side tab), `6077c17` (0.5.1),
 `60a88c8` (crossing), `743de07` (0.5.0), `a9e63af` (optical flow),
