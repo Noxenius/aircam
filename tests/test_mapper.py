@@ -82,13 +82,22 @@ def test_update_holds_exactly_one_zone() -> None:
 
 
 def test_hand_loss_releases_after_the_hold() -> None:
-    # A hand that stops in the air keeps its key for the hold window, because
-    # the detector drops a still hand.
+    # With a positive hold, a hand that stops in the air keeps its key for that
+    # window and only then releases.
     m = mapper(lost_grace=0.1, hold=1.5)
     assert m.update(0.5, 1.0) == {3}
     assert m.update(None, 1.05) == {3}
     assert m.update(None, 2.0) == {3}
     assert m.update(None, 2.6) == set()
+
+
+def test_a_still_hand_holds_indefinitely_by_default() -> None:
+    # hold == 0 means "until something moves it": a hand that stops in the air
+    # keeps its key however long it rests there.
+    m = mapper()
+    assert m.update(0.5, 0.0) == {3}
+    assert m.update(None, 30.0) == {3}
+    assert m.update(None, 3600.0) == {3}
 
 
 def test_a_still_hand_keeps_its_zone_until_the_hold_expires() -> None:

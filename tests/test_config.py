@@ -140,7 +140,7 @@ def test_latency_first_input_defaults() -> None:
     assert cfg.zones.release_delay_ms == 0
     assert cfg.zones.min_dwell_ms == 0
     assert cfg.zones.dead_zone == pytest.approx(0.06)
-    assert cfg.zones.hold_ms == 1500
+    assert cfg.zones.hold_ms == 0
     assert cfg.tracking.smoothing == pytest.approx(0.15)
     assert cfg.tracking.fast_motion == pytest.approx(0.05)
     assert cfg.tracking.hold_frames == 3
@@ -153,7 +153,7 @@ def test_latency_first_input_defaults() -> None:
     assert mapper.release_delay == 0.0
     assert mapper.min_dwell == 0.0
     assert mapper.dead_zone == pytest.approx(0.06)
-    assert mapper.hold == pytest.approx(1.5)
+    assert mapper.hold == pytest.approx(0.0)
     assert mapper.clamp is True
 
     gates = build_gates(cfg.zones)

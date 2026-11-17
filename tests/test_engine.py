@@ -114,8 +114,8 @@ def test_engine_holds_the_key_for_the_matching_zone() -> None:
     assert backend.held == set()
     presses = [entry for entry in backend.log if entry[0] == "press"]
     releases = [entry for entry in backend.log if entry[0] == "release"]
-    assert [entry[1] for entry in presses] == [keymap.key_code(".")]
-    assert [entry[1] for entry in releases] == [keymap.key_code(".")]
+    assert [entry[1] for entry in presses] == [keymap.key_code("b")]
+    assert [entry[1] for entry in releases] == [keymap.key_code("b")]
 
 
 def test_engine_switches_keys_as_the_hand_moves() -> None:
@@ -123,7 +123,7 @@ def test_engine_switches_keys_as_the_hand_moves() -> None:
     engine, backend, _, _ = make_engine(heights)
     assert engine.run() == 0
     presses = [entry[1] for entry in backend.log if entry[0] == "press"]
-    assert presses == [keymap.key_code("."), keymap.key_code("o")]
+    assert presses == [keymap.key_code("b"), keymap.key_code("x")]
 
 
 def test_engine_without_a_hand_presses_nothing() -> None:
@@ -189,7 +189,7 @@ def test_rows_mode_lets_the_higher_hand_drive() -> None:
     engine, backend = make_rows_two_hand_engine([0.95] * 4, [0.05] * 4)
     assert engine.run() == 0
     presses = [entry[1] for entry in backend.log if entry[0] == "press"]
-    assert presses == [keymap.key_code(".")]
+    assert presses == [keymap.key_code("b")]
 
 
 def test_rows_mode_follows_the_higher_hand_as_it_changes() -> None:
@@ -201,7 +201,7 @@ def test_rows_mode_follows_the_higher_hand_as_it_changes() -> None:
     )
     assert engine.run() == 0
     presses = [entry[1] for entry in backend.log if entry[0] == "press"]
-    assert presses == [keymap.key_code("."), keymap.key_code(",")]
+    assert presses == [keymap.key_code("b"), keymap.key_code("n")]
 
 
 def test_rows_mode_releases_in_the_bottom_dead_zone() -> None:
@@ -222,7 +222,7 @@ def test_rows_mode_holds_the_fourth_row_at_the_band_edge() -> None:
     )
     assert engine.run() == 0
     presses = [entry[1] for entry in backend.log if entry[0] == "press"]
-    assert presses == [keymap.key_code("0")]
+    assert presses == [keymap.key_code("z")]
 
 
 def test_rows_mode_keeps_following_a_raised_hand_after_it_crosses() -> None:
@@ -276,7 +276,7 @@ def test_rows_mode_keeps_following_a_raised_hand_after_it_crosses() -> None:
     assert engine.run() == 0
     presses = [entry[1] for entry in backend.log if entry[0] == "press"]
     # Row 3 for the right hand, then row 1 once the left hand is up there.
-    assert presses == [keymap.key_code("l"), keymap.key_code(".")]
+    assert presses == [keymap.key_code("c"), keymap.key_code("b")]
     assert backend.held == set()
 
 
@@ -294,10 +294,10 @@ def test_the_row_key_is_not_read_back_as_a_preview_control() -> None:
     # so the engine must ignore its own air keys: remapping a row onto a
     # preview control would otherwise trigger that control.
     engine, _ = make_rows_two_hand_engine([0.5] * 2, [None] * 2)
-    assert engine._is_air_key("p") is True
-    assert engine._is_air_key(".") is True
+    assert engine._is_air_key("v") is True
+    assert engine._is_air_key("b") is True
     assert engine._is_air_key("q") is False
-    assert engine._is_air_key("c") is False
+    assert engine._is_air_key("k") is False
 
 
 def test_pause_is_slash_and_quit_is_backslash() -> None:
@@ -678,20 +678,25 @@ def test_side_tab_holds_the_key_while_the_hand_stops() -> None:
     engine.tab = "side"
     moving = SideBlob(x=0.5, y=0.5, width=0.2, height=0.1, area=0.02)
     assert engine._side_zones([moving], 1.0) == {3}
-    # No blob at all for a second: the key is still held.
-    assert engine._side_zones([], 1.0 + engine.cfg.zones.hold / 2) == {3}
-    assert engine._side_zones([], 1.0 + engine.cfg.zones.hold + 0.1) == set()
+    # No blob at all for a long time: the key is still held, indefinitely.
+    assert engine._side_zones([], 30.0) == {3}
+    assert engine._side_zones([], 600.0) == {3}
 
 
 def test_rows_mode_holds_the_key_while_the_hand_stops() -> None:
-    # The tracker drops a still hand, so the mapper has to hold the zone for a
-    # moment or a hand resting at a height would lose its key.
+    # The tracker drops a still hand, so the mapper has to hold the zone or a
+    # hand resting at a height would lose its key. The hold is indefinite: only
+    # a new position, the dead zone or a reset releases it.
     engine, _, _, _ = make_engine([0.5] * 3)
     assert engine._zones_for([], None, 100.0) == set()
     engine.mapper.update(0.5, 100.0)
     assert engine.mapper.zone == 3
-    assert engine._zones_for([], None, 100.0 + engine.cfg.zones.hold / 2) == {3}
-    assert engine._zones_for([], None, 100.0 + engine.cfg.zones.hold + 0.1) == set()
+    assert engine._zones_for([], None, 100.5) == {3}
+    assert engine._zones_for([], None, 100.0 + 600.0) == {3}
+    # A new position in the dead zone releases it.
+    assert engine._zones_for([], None, 100.0 + 601.0) == {3}
+    engine.mapper.update(0.99, 100.0 + 602.0)
+    assert engine.mapper.zone is None
 
 
 def test_reload_detects_a_saved_config(tmp_path) -> None:

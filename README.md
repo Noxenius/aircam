@@ -33,11 +33,19 @@ special hardware.
 * In two-hand mode only the **highest** hand drives input. When both hands are
   above the line, the lower one is ignored and its key stays up, so a raised
   hand can never hold two notes at once. Rows mode works the same way: every
-  hand is tracked and drawn, and the highest one picks the row.
-* **Never pauses itself.** Reaching above the top row or below the bottom row
-  clamps to the nearest row instead of dropping the key, so a hand that leaves
-  the calibrated band keeps holding the row it left from
-  (`mapper.clamp`). Pausing is only ever the `/` key.
+  hand is tracked and drawn, and the highest one picks the row. Height is the
+  primary key, so a raised hand the model briefly drops as the two cross still
+  keeps its row instead of handing it to the lower hand (`pick_hand`).
+* **Never pauses itself.** Reaching above the top row clamps to the first row
+  instead of dropping the key, so a hand that leaves the calibrated band upwards
+  keeps holding the row it left from (`mapper.clamp`). The bottom of the band is
+  different: `zones.dead_zone` is a strip with no tiles at all, so a hand there
+  holds nothing and lowering the hand is how you release. Pausing is only ever
+  the `/` key.
+* **Holds a stopped hand.** A hand that rests at a height keeps its key.
+  `zones.hold_ms` is `0` by default, which holds indefinitely: the landmark
+  model drops a still hand, so silence must never release the key on its own.
+  Only a new height, the bottom dead zone, pause or a reset releases it.
 * **Survives fast movements.** A hand moving faster than
   `tracking.fast_motion` (per frame) bypasses smoothing so the key does not
   trail behind the hand, and a hand missed for a frame or two because of motion
@@ -96,9 +104,9 @@ special hardware.
   (`zones.hysteresis`, `zones.min_dwell_ms`, `zones.release_delay_ms`) for a
   steadier but slower feel. Accuracy of the skeleton, the frame size and the
   colour conversion are all sacrificed for rate. A hand that stops in the air
-  keeps its key for `zones.hold_ms`, and the untiled strip at the bottom of the
-  band (`zones.dead_zone`) holds nothing at all, so lowering the hand out of the
-  play area is how you release.
+  keeps its key indefinitely (`zones.hold_ms = 0`), and the untiled strip at the
+  bottom of the band (`zones.dead_zone`) holds nothing at all, so lowering the
+  hand out of the play area is how you release.
 * **Works from a sideways camera.** A hand seen edge-on is what the landmark
   model is worst at, so when a pass finds nothing the frame is retried turned 90
   and 270 degrees. The orientation that worked is remembered, so a player who
@@ -139,7 +147,7 @@ aircam run                                       # starts tracking
 
 `aircam` downloads the ~8 MB hand model on first run. Press `\` (or `q`/`Esc`)
 in the preview to quit, `/` to pause output, `t` to switch between the front and
-side tabs, `c` to recalibrate the height band and `h` to toggle the skeleton. In
+side tabs, `k` to recalibrate the height band and `h` to toggle the skeleton. In
 two-hand mode `m` flips left and right.
 
 To start it with your desktop session:
@@ -151,17 +159,18 @@ systemctl --user enable --now aircam.service
 
 ## Default keys
 
-The six rows map to the keys Brokenithm's PC-side adapter expects, top to
-bottom:
+The six rows map to the segatools air bindings, top to bottom. In segatools
+`IR_0..IR_5` are `Z X C V B N` (`IR_6 = M` is unused), and the rows are wired in
+Brokenithm's zone order `4, 5, 2, 3, 0, 1`:
 
-| row | key |
-| --- | --- |
-| 1 (highest) | `.` |
-| 2 | `,` |
-| 3 | `l` |
-| 4 | `p` |
-| 5 | `0` |
-| 6 (lowest) | `o` |
+| row | key | segatools |
+| --- | --- | --- |
+| 1 (highest) | `b` | `IR_4` |
+| 2 | `n` | `IR_5` |
+| 3 | `c` | `IR_2` |
+| 4 | `v` | `IR_3` |
+| 5 | `z` | `IR_0` |
+| 6 (lowest) | `x` | `IR_1` |
 
 Change them in `~/.config/aircam/config.toml` (`zones.keys`) or per run:
 
@@ -205,7 +214,7 @@ owns the key and the lower hand's key is released. That matches how air notes ar
 played one at a time and stops a stray second hand from doubling every note.
 
 The threshold is calibrated the same way as the row band: sweep one hand from
-above to below the line (`aircam calibrate`, or `c` in the preview) and the
+above to below the line (`aircam calibrate`, or `k` in the preview) and the
 midpoint of the sweep is stored. `zones.hysteresis` gives the line a sticky band
 so a hand resting on it does not flicker, and `zones.release_delay_ms` keeps the
 key held for a moment after the hand drops.
@@ -219,7 +228,7 @@ you sit far away, sweep your hand once:
 aircam calibrate --seconds 5
 ```
 
-or press `c` in the preview and sweep your hand from the highest row you can
+or press `k` in the preview and sweep your hand from the highest row you can
 reach to the lowest. The band is saved to the config.
 
 ## Configuration
@@ -266,7 +275,7 @@ the effective values. The interesting knobs:
 | `zones` | `min_dwell_ms` | how long a new row must persist (`0` = instant) |
 | `zones` | `release_delay_ms` | how long a left row stays held (`0` = release instantly) |
 | `zones` | `dead_zone` | untiled strip at the bottom of the band; a hand there holds nothing |
-| `zones` | `hold_ms` | how long a hand that stops in the air keeps its key |
+| `zones` | `hold_ms` | how long a stopped hand keeps its key (`0` = indefinitely) |
 | `output` | `backend` | `uinput` (default), `ydotool` or `dry-run` |
 | `output` | `phys` | Phys string reported by the virtual device (best effort) |
 | `ui` | `preview` | show the preview window |
@@ -395,7 +404,7 @@ is found.
 the virtual keyboard types into the focused window (usually the preview), so a
 row key that is also a preview control would trigger it. Pause is `/` and quit is
 `\`, neither of which is on a row, and the engine also ignores its own air keys
-when reading preview controls. If you remap a row onto `c`, `h` or `m`, those
+when reading preview controls. If you remap a row onto `k`, `h` or `m`, those
 are filtered too.
 
 **The preview window has a toolbar** - it does not: the window is created with

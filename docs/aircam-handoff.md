@@ -4,8 +4,9 @@ Everything needed to pick this up again later: what it is, how it is installed,
 how one camera frame becomes a held key, every tuning knob, what was measured,
 and what is still broken.
 
-Version at time of writing: **0.7.0** (`eacad16` for 0.6.0 plus the HUD
-polish). Test suite: **202 passed**, `pyflakes` clean.
+Version at time of writing: **0.8.0** (`eacad16` for 0.6.0 plus the HUD
+polish, the segatools keys and the indefinite hold). Test suite: **204
+passed**, `pyflakes` clean.
 
 - Source: [`src/aircam/`](../src/aircam/)
 - User-facing docs: [`README.md`](../README.md)
@@ -216,14 +217,14 @@ clamped/validated in `__post_init__`.
 | --- | --- | --- |
 | `count` | `6` | rows; `zones.keys` must have exactly this many entries |
 | `top` / `bottom` | `0.06` / `0.94` | the band, in image fractions |
-| `keys` | `[".", ",", "l", "p", "0", "o"]` | top first |
+| `keys` | `["b", "n", "c", "v", "z", "x"]` | top first (segatools `IR_4..IR_1`) |
 | `simple` | `false` | collapse all rows into one key |
 | `simple_key` | `"space"` | |
 | `hysteresis` | `0.0` | sticky band; `0` = press on the crossing frame |
 | `release_delay_ms` | `0` | `0` = release instantly |
 | `min_dwell_ms` | `0` | `0` = accept a new row immediately |
 | `dead_zone` | `0.06` | untiled strip at the bottom; a hand there holds nothing |
-| `hold_ms` | `1500` | how long a hand that stops in the air keeps its key |
+| `hold_ms` | `0` | how long a stopped hand keeps its key (`0` = indefinitely) |
 | `mode` | `"rows"` | `rows` or `hands` |
 | `left_key` / `right_key` | `"a"` / `"b"` | two-hand mode |
 | `threshold` | `0.5` | two-hand press line |
@@ -436,7 +437,7 @@ only for calibration and skeleton notices, and it fades after
 `NOTICE_SECONDS`. The window uses `WINDOW_NORMAL | WINDOW_GUI_NORMAL`, which
 removes the Qt toolbar (pan/zoom/save) and status bar.
 
-Keys: `/` pause, `t` switch tab, `c` calibrate, `h` skeleton, `m` mirror (hands
+Keys: `/` pause, `t` switch tab, `k` calibrate, `h` skeleton, `m` mirror (hands
 mode only), `\` quit (also `q`, `Esc`). The engine ignores any character that is
 one of its own air keys (`_is_air_key` / `_collect_air_codes`), because the
 virtual keyboard types into the focused window — usually the preview.
@@ -493,8 +494,8 @@ that a regression; aircam alone sustains the numbers above.
 ```bash
 /tmp/opencode/flakevenv/bin/python -m pyflakes src tests
 SP=$(ls -d ~/.local/share/aircam/venv/lib/python*/site-packages)
-PYTHONPATH="$SP" python3 -m pytest -q                # 202 passed
-~/.local/bin/aircam --version                       # aircam 0.7.0
+PYTHONPATH="$SP" python3 -m pytest -q                # 204 passed
+~/.local/bin/aircam --version                       # aircam 0.8.0
 systemctl --user is-active aircam.service           # active
 ```
 
@@ -548,7 +549,7 @@ Tests that pin the behaviour described above:
 - **MediaPipe native logging** is silenced by `util.silenced_stderr`; a raw
   `Camera.open()` outside that context still prints one harmless
   `ioctl(VIDIOC_QBUF): Bad file descriptor`.
-- **Row keys and preview controls collide** if remapped onto `c`, `h` or `m`;
+- **Row keys and preview controls collide** if remapped onto `k`, `h` or `m`;
   the engine filters its own air keys, but pause/quit are deliberately `/` and
   `\` because neither is on a row.
 
@@ -567,6 +568,7 @@ Tests that pin the behaviour described above:
 | 0.6.0 | side tab: frame-difference movement input, highest blob wins, hold at height |
 | 0.6.1 | fixed-size HUD box, spaced below the tabs, fading calibration/skeleton notice |
 | 0.7.0 | hold a stopped hand's key; untiled bottom dead zone releases instead of clamping |
+| 0.8.0 | segatools air keys (`b n c v z x`), calibrate moved to `k`, highest hand always wins, indefinite hold |
 
 Commits: `f552986` (0.6.1 HUD), `eacad16` (0.6.0 side tab), `6077c17` (0.5.1),
 `60a88c8` (crossing), `743de07` (0.5.0), `a9e63af` (optical flow),
@@ -579,9 +581,9 @@ Commits: `f552986` (0.6.1 HUD), `eacad16` (0.6.0 side tab), `6077c17` (0.5.1),
 
 1. Drive a real game with the virtual keyboard and confirm the air notes land.
 2. Tune `zones.top` / `zones.bottom` and `threshold` for the actual camera
-   placement beside the iPad (`aircam calibrate`, or `c` in the preview).
+   placement beside the iPad (`aircam calibrate`, or `k` in the preview).
 3. If the camera is ever replaced with a 60 fps unit, re-check `camera.fps`,
    `tracking.max_width` and whether `hold_frames` can come down.
 4. If a MediaPipe build with a GPU delegate appears, try `tracking.delegate =
    "gpu"` and re-measure inference.
-5. If row keys are remapped, keep them off `/`, `\`, `c`, `h` and `m`.
+5. If row keys are remapped, keep them off `/`, `\`, `k`, `h` and `m`.

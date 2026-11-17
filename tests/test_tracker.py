@@ -432,12 +432,14 @@ def test_ghosts_keep_the_last_known_hands_for_the_preview() -> None:
     assert ghosts[0].palm_y > 0.0
 
 
-def test_a_held_hand_does_not_win_over_a_real_one() -> None:
+def test_a_held_hand_keeps_the_row_it_was_holding() -> None:
+    # A hand the model dropped mid-gesture still owns the higher row: height
+    # decides, so a lower fresh hand cannot take it over.
     stale = Hand(palm_x=0.5, palm_y=0.05, scale=0.2, landmarks=[], label="left",
                  score=0.9, stale=True)
     real = Hand(palm_x=0.5, palm_y=0.30, scale=0.2, landmarks=[], label="right",
                 score=0.9)
-    assert pick_hand([stale, real]) is real
+    assert pick_hand([stale, real]) is stale
 
 
 def test_a_weak_hand_does_not_win_over_a_solid_one() -> None:
@@ -448,14 +450,15 @@ def test_a_weak_hand_does_not_win_over_a_solid_one() -> None:
     assert pick_hand([weak, solid]) is solid
 
 
-def test_a_motion_supported_hand_outranks_a_blind_prediction() -> None:
-    # A blind guess must not steal the row from a hand that current-frame
-    # optical flow actually followed.
+def test_height_decides_between_a_prediction_and_a_tracked_hand() -> None:
+    # Height is the primary key: the higher hand wins whether flow is following
+    # it or it is only predicted, so a crossing cannot hand the row to the lower
+    # hand.
     predicted = Hand(palm_x=0.5, palm_y=0.05, scale=0.2, landmarks=[],
                      label="left", score=0.9, stale=True)
     tracked = Hand(palm_x=0.5, palm_y=0.30, scale=0.2, landmarks=[],
                    label="right", score=0.9, stale=True, motion=True)
-    assert pick_hand([predicted, tracked]) is tracked
+    assert pick_hand([predicted, tracked]) is predicted
 
 
 def test_a_flow_tracked_hand_still_wins_on_height() -> None:
@@ -468,12 +471,22 @@ def test_a_flow_tracked_hand_still_wins_on_height() -> None:
     assert pick_hand([tracked, fresh]) is tracked
 
 
-def test_a_blind_prediction_loses_to_a_fresh_hand_even_when_higher() -> None:
+def test_a_higher_prediction_still_wins_over_a_lower_fresh_hand() -> None:
     predicted = Hand(palm_x=0.5, palm_y=0.05, scale=0.2, landmarks=[],
                      label="left", score=0.9, stale=True)
     fresh = Hand(palm_x=0.5, palm_y=0.30, scale=0.2, landmarks=[],
                  label="right", score=0.9)
-    assert pick_hand([predicted, fresh]) is fresh
+    assert pick_hand([predicted, fresh]) is predicted
+
+
+def test_the_higher_hand_keeps_the_row_through_a_crossing() -> None:
+    # The crossing case: the raised hand is briefly dropped exactly as it passes
+    # the other one. The lower fresh hand must not take the row.
+    raised = Hand(palm_x=0.25, palm_y=0.20, scale=0.2, landmarks=[],
+                  label="left", score=0.9, stale=True)
+    lower = Hand(palm_x=0.75, palm_y=0.80, scale=0.2, landmarks=[],
+                 label="right", score=0.9)
+    assert pick_hand([lower, raised]) is raised
 
 
 def test_the_highest_hand_wins_in_rows_mode() -> None:

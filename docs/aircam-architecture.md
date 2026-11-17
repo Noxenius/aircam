@@ -149,7 +149,7 @@ FPS, inference time, backend, mode and status. The HUD box is a fixed size and
 position — `hud_box()` sizes it for the tallest line count the tab can reach —
 and starts a gap below the tab strip.
 `Preview.show()` returns `(open, key)`; the engine maps `\`/`q`/`esc` to
-quit, `/` to pause, `c` to calibrate, `h` to toggle the skeleton and `m` to
+quit, `/` to pause, `k` to calibrate, `h` to toggle the skeleton and `m` to
 mirror in `hands` mode. The window is created with `WINDOW_GUI_NORMAL`, which
 drops the Qt toolbar. `--no-preview` skips all of it, which is what the service
 unit and the headless tests use.

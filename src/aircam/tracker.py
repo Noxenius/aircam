@@ -616,22 +616,23 @@ class HandTracker:
 
 
 def pick_hand(hands: list[Hand]) -> Hand | None:
-    """Choose the hand that should drive the zones.
+    """Choose the hand that should drive the zones: the highest one.
 
-    With one hand this is trivial. With several, the one held highest wins,
-    which matches how players reach for high air notes.
+    With one hand this is trivial. With several, the one held highest wins and
+    the lower hands are ignored entirely, which matches how players reach for
+    high air notes and stops a lower hand from taking the row.
 
-    Reliability only decides between a real observation and a blind guess: a
-    hand that current-frame optical flow is following is still an observation of
-    that hand, so it competes on height with a fresh detection. Without that, a
-    raised hand that the landmark model briefly drops would lose the row to the
-    lower hand the moment it crossed above it. A blind prediction is demoted
-    instead, and an unreliable candidate (weak) loses to everything.
+    Height is the primary key, so a hand the landmark model briefly dropped
+    still keeps the row it was holding: during a height crossing the model often
+    loses one hand, and letting the lower one take over there is exactly what
+    made the row jump. Reliability only breaks ties: an unreliable candidate
+    (weak) loses to a solid one, and a blind prediction loses to a hand that
+    current-frame optical flow is actually following.
     """
 
     if not hands:
         return None
-    return min(hands, key=lambda h: (h.weak, h.stale and not h.motion, h.palm_y))
+    return min(hands, key=lambda h: (h.weak, h.palm_y, h.stale and not h.motion))
 
 
 def describe(hand: Hand) -> str:

@@ -12,8 +12,9 @@ from . import keymap
 APP_NAME = "aircam"
 
 # Brokenithm's six air rows, top to bottom. The PC-side chuniio adapter expects
-# these keys for air zones 4, 5, 2, 3, 0, 1 in that order.
-DEFAULT_AIR_KEYS = [".", ",", "l", "p", "0", "o"]
+# these keys for air zones 4, 5, 2, 3, 0, 1 in that order. They match the
+# segatools defaults, where IR_0..IR_5 are Z X C V B N (IR_6 = M is unused).
+DEFAULT_AIR_KEYS = ["b", "n", "c", "v", "z", "x"]
 
 DEFAULT_MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
@@ -174,8 +175,10 @@ class ZoneConfig:
     release_delay_ms: int = 0
     min_dwell_ms: int = 0
     # How long a hand that stops in the air keeps its key. Resting at a height
-    # is a normal way to hold a note, and the landmark model drops a still hand.
-    hold_ms: int = 1500
+    # is a normal way to hold a note, and the landmark model drops a still hand,
+    # so stillness must never release the key on its own. ``0`` holds
+    # indefinitely; a positive value releases after that many milliseconds.
+    hold_ms: int = 0
     mode: str = "rows"
     left_key: str = "a"
     right_key: str = "b"

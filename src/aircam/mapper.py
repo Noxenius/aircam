@@ -43,10 +43,11 @@ class ZoneMapper:
     release_delay: float = 0.0
     min_dwell: float = 0.0
     lost_grace: float = 0.12
-    # A hand that stops in the air keeps its zone for this long. Resting at a
-    # height is a normal way to hold a note, and the landmark model drops a
-    # still hand, so stillness must not release the key on its own.
-    hold: float = 1.5
+    # A hand that stops in the air keeps its zone. Resting at a height is a
+    # normal way to hold a note, and the landmark model drops a still hand, so
+    # stillness must never release the key on its own. ``0`` means hold
+    # indefinitely; a positive value releases after that many seconds.
+    hold: float = 0.0
     simple: bool = False
     # A hand above the top row still belongs to the first row: reaching past the
     # band must not drop the key. The bottom is handled by ``dead_zone``.
@@ -140,9 +141,13 @@ class ZoneMapper:
 
         if y is None and self._last_seen is not None:
             # A hand that stops in the air keeps its key: the detector drops a
-            # still hand, so silence is not the same as leaving. Only once the
-            # hold window has passed is the zone really gone.
-            if (now - self._last_seen) > max(self.lost_grace, self.hold):
+            # still hand, so silence is not the same as leaving. ``hold == 0``
+            # holds indefinitely, and only a new position, the dead zone, pause
+            # or a reset releases it. A positive ``hold`` releases after that
+            # many seconds instead.
+            if self.hold > 0.0 and (now - self._last_seen) > max(
+                self.lost_grace, self.hold
+            ):
                 self.zone = None
                 self._candidate = None
 

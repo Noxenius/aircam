@@ -19,13 +19,14 @@ from .tracker import HandTracker, ModelError, pick_hand
 
 PAUSE_KEY = "/"
 # Pause and quit are deliberately not letters: the default row keys are
-# ``. , l p 0 o``, and a row key that is also a preview control gets typed back
-# into the focused preview by the virtual keyboard. Neither ``/`` nor ``\`` is on
-# a row, so they cannot collide.
+# ``b n c v z x`` (segatools IR_0..IR_5), and a row key that is also a preview
+# control gets typed back into the focused preview by the virtual keyboard.
+# Neither ``/`` nor ``\`` is on a row, so they cannot collide.
 PAUSE_KEYS = ("/",)
 QUIT_KEY = "\\"
 QUIT_KEYS = ("\\", "q", "esc")
-CALIBRATE_KEY = "c"
+# ``c`` is air row 3 now, so calibration moved to a key no row uses.
+CALIBRATE_KEY = "k"
 SKELETON_KEY = "h"
 MIRROR_KEY = "m"
 TAB_KEY = "t"
