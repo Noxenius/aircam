@@ -1,0 +1,185 @@
+"""Hand height to air zone logic.
+
+Everything in here is pure Python and time-injected, so the whole behaviour can
+be unit tested without a camera, a model or a keyboard.
+
+Coordinate convention: ``y`` is the normalised vertical position of the hand in
+the camera image, 0.0 at the top edge and 1.0 at the bottom edge. Zone 0 is the
+topmost air row, which is what Brokenithm sends as air zone 4.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass
+class ZoneMapper:
+    """Maps a hand height to a held air zone with debouncing.
+
+    The mapper owns three pieces of behaviour that keep the keyboard output
+    usable:
+
+    * **hysteresis** - a zone change needs the hand to be clearly past the
+      boundary, so a hand hovering on a line does not rattle between rows,
+    * **min_dwell** - a new zone must stay the candidate for a moment before it
+      is accepted, which filters jitter and fast passes,
+    * **release delay** - a zone that was just left stays held for a few more
+      milliseconds, so a quick flick still produces one clean press/release
+      instead of being dropped.
+    """
+
+    count: int = 6
+    top: float = 0.06
+    bottom: float = 0.94
+    # Latency-first defaults: a zone change is applied on the frame it is seen.
+    # Hysteresis, dwell and release delay are opt-in knobs for a steadier but
+    # slower feel, not something the input path pays for by default.
+    hysteresis: float = 0.0
+    release_delay: float = 0.0
+    min_dwell: float = 0.0
+    lost_grace: float = 0.12
+    simple: bool = False
+    # A hand above the top row or below the bottom row still belongs to the
+    # nearest row: reaching past the band must not drop the key.
+    clamp: bool = True
+
+    zone: int | None = None
+    _candidate: int | None = None
+    _candidate_since: float = 0.0
+    _last_seen: float | None = None
+    _deadlines: dict[int, float] = field(default_factory=dict)
+    _pressed: set[int] = field(default_factory=set)
+
+    def __post_init__(self) -> None:
+        self.count = max(1, int(self.count))
+        if not 0.0 <= self.top < self.bottom <= 1.0:
+            raise ValueError("zone band must satisfy 0 <= top < bottom <= 1")
+        self.hysteresis = min(0.49, max(0.0, float(self.hysteresis)))
+        self.release_delay = max(0.0, float(self.release_delay))
+        self.min_dwell = max(0.0, float(self.min_dwell))
+        self.lost_grace = max(0.0, float(self.lost_grace))
+
+    # -- geometry ---------------------------------------------------------
+
+    def position(self, y: float) -> float | None:
+        """Continuous zone coordinate, 0.0 at the top of zone 0.
+
+        With ``clamp`` on (the default) a hand above or below the band is
+        pinned to the first or last row instead of being reported as out of
+        range. Reaching past the top row is a normal air gesture, and dropping
+        the key there reads as the input pausing itself.
+        """
+
+        if y < self.top or y > self.bottom:
+            if not self.clamp:
+                return None
+            y = min(self.bottom, max(self.top, y))
+        span = self.bottom - self.top
+        return (y - self.top) / span * self.count
+
+    def raw_zone(self, y: float) -> int | None:
+        """Zone for a y position, ignoring hysteresis and timing."""
+
+        pos = self.position(y)
+        if pos is None:
+            return None
+        # The epsilon keeps exact boundaries (e.g. 0.5 in a 0.2..0.8 band) in
+        # the lower zone instead of losing them to float rounding.
+        return min(self.count - 1, max(0, int(pos + 1e-9)))
+
+    def zone_bounds(self, index: int) -> tuple[float, float]:
+        """Image-space ``(top, bottom)`` of one zone."""
+
+        span = (self.bottom - self.top) / self.count
+        start = self.top + index * span
+        return start, start + span
+
+    def _apply_hysteresis(self, raw: int | None, y: float | None) -> int | None:
+        current = self.zone
+        if raw is None or current is None or raw == current:
+            return raw
+        pos = self.position(y) if y is not None else None
+        if pos is None:
+            return raw
+        margin = self.hysteresis * self.count
+        # Sticky band around the current zone: [current - margin, current + 1 + margin]
+        if current - margin <= pos <= current + 1 + margin:
+            return current
+        return raw
+
+    # -- state machine ----------------------------------------------------
+
+    def update(self, y: float | None, now: float) -> set[int]:
+        """Feed one hand position and return the zones that should be held."""
+
+        if y is not None:
+            self._last_seen = now
+
+        if y is None and self._last_seen is not None:
+            if (now - self._last_seen) > self.lost_grace:
+                # The hand has really gone; drop the zone immediately.
+                self.zone = None
+                self._candidate = None
+
+        raw = self.raw_zone(y) if y is not None else None
+        if raw is not None and self.simple:
+            raw = 0
+
+        if y is None and self.zone is not None:
+            # Still inside the grace window: keep the current zone held.
+            target = self.zone
+        else:
+            target = self._apply_hysteresis(raw, y)
+
+        if target is None:
+            self.zone = None
+            self._candidate = None
+        elif target == self.zone:
+            self._candidate = None
+            self._deadlines[target] = now + self.release_delay
+        elif self.zone is None:
+            # First acquisition is instant, so a raised hand presses at once.
+            self.zone = target
+            self._candidate = None
+            self._deadlines[target] = now + self.release_delay
+        else:
+            if target != self._candidate:
+                self._candidate = target
+                self._candidate_since = now
+            if now - self._candidate_since >= self.min_dwell:
+                self.zone = target
+                self._candidate = None
+                self._deadlines[target] = now + self.release_delay
+
+        active: set[int] = set()
+        if self.zone is not None:
+            active.add(self.zone)
+        for index, deadline in self._deadlines.items():
+            if now < deadline:
+                active.add(index)
+
+        for index in list(self._deadlines):
+            if index not in active:
+                del self._deadlines[index]
+
+        self._pressed = active
+        return set(active)
+
+    @property
+    def pressed(self) -> set[int]:
+        return set(self._pressed)
+
+    def reset(self) -> None:
+        self.zone = None
+        self._candidate = None
+        self._candidate_since = 0.0
+        self._last_seen = None
+        self._deadlines.clear()
+        self._pressed.clear()
+
+
+def diff_keys(previous: set[int], current: set[int]) -> tuple[set[int], set[int]]:
+    """Return ``(newly_pressed, newly_released)``."""
+
+    return current - previous, previous - current
