@@ -69,6 +69,25 @@ class FakeTracker:
         self.closed = True
 
 
+class FakePreview:
+    """Stands in for the OpenCV window and hands back a scripted key press."""
+
+    def __init__(self, key: str | None = None) -> None:
+        self.key = key
+
+    def show(self, image):
+        from aircam.preview import PreviewResult
+
+        key, self.key = self.key, None
+        return PreviewResult(open=True, key=key)
+
+    def poll(self):
+        from aircam.preview import PreviewResult
+
+        key, self.key = self.key, None
+        return PreviewResult(open=True, key=key)
+
+
 def make_engine(heights: list[float | None], **cfg_overrides):
     cfg = Config()
     cfg.output.backend = "dry-run"
@@ -584,6 +603,59 @@ def test_the_side_tab_keeps_its_own_mapper() -> None:
     engine.side_mapper.update(0.95, 1.0)
     assert engine.side_mapper.zone == 5
     assert engine.mapper.zone is None
+
+
+def test_the_skeleton_notice_fades_after_a_moment(monkeypatch) -> None:
+    import aircam.engine as engine_mod
+
+    seen: list[str] = []
+
+    def fake_render(image, mapper, state, labels, *args, **kwargs):
+        seen.append(state.notice)
+        return image
+
+    monkeypatch.setattr(engine_mod, "render", fake_render)
+    engine, _, _, _ = make_engine([0.0] * 4)
+    engine.preview_enabled = True
+    engine.preview = FakePreview()
+    engine.cfg.ui.preview_fps = 0.0
+    image = np.zeros((48, 64, 3), np.uint8)
+
+    # 'h' toggles the skeleton; the notice lands in the corner on the next
+    # frame, because the key is handled after this frame is already drawn.
+    engine.preview.key = "h"
+    assert engine._handle_preview(image, [], None, set(), 100.0)
+    engine.preview.key = None
+    assert engine._handle_preview(image, [], None, set(), 100.05)
+    assert seen[-1] == "skeleton off"
+
+    # Still there a moment later, gone once the notice window has passed.
+    engine._handle_preview(image, [], None, set(), 100.0 + engine_mod.NOTICE_SECONDS / 2)
+    assert seen[-1] == "skeleton off"
+    engine._handle_preview(image, [], None, set(), 100.0 + engine_mod.NOTICE_SECONDS + 0.1)
+    assert seen[-1] == ""
+
+
+def test_switching_tabs_does_not_write_to_the_bottom_left(monkeypatch) -> None:
+    import aircam.engine as engine_mod
+
+    seen: list[str] = []
+
+    def fake_render(image, mapper, state, labels, *args, **kwargs):
+        seen.append(state.notice)
+        return image
+
+    monkeypatch.setattr(engine_mod, "render", fake_render)
+    engine, _, _, _ = make_engine([0.0] * 4)
+    engine.preview_enabled = True
+    engine.preview = FakePreview()
+    engine.cfg.ui.preview_fps = 0.0
+    image = np.zeros((48, 64, 3), np.uint8)
+
+    engine.preview.key = "t"
+    assert engine._handle_preview(image, [], None, set(), 100.0)
+    assert engine.tab == "side"
+    assert seen[-1] == ""
 
 
 def test_reload_detects_a_saved_config(tmp_path) -> None:

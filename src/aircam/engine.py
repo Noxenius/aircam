@@ -30,6 +30,9 @@ SKELETON_KEY = "h"
 MIRROR_KEY = "m"
 TAB_KEY = "t"
 
+# Seconds the bottom-left notice stays on screen before it fades out.
+NOTICE_SECONDS = 2.5
+
 TABS = ("front", "side")
 
 RELOAD_INTERVAL = 1.0
@@ -105,6 +108,10 @@ class Engine:
         self._latency: deque[float] = deque(maxlen=60)
         self._inference_ms = 0.0
         self._status = ""
+        # Bottom-left preview line. Only calibration and skeleton notices land
+        # here, and they fade after NOTICE_SECONDS so the corner stays clear.
+        self._notice = ""
+        self._notice_until = 0.0
         self._error = ""
         self._reload_requested = False
         self._reload_check = 0.0
@@ -351,9 +358,9 @@ class Engine:
         # expensive part of the loop and add nothing to input latency.
         redraw = self._preview_due(now)
         if redraw:
-            status = self._status
+            notice = self._notice if now < self._notice_until else ""
             if self.calibration.active:
-                status = (
+                notice = (
                     "calibrating: sweep your hand up and down "
                     f"({self.calibration.remaining:.1f}s)"
                 )
@@ -376,7 +383,7 @@ class Engine:
                       else self.mapper.zone if self.mode == "rows" else None),
                 held=tuple(sorted(zones)),
                 key_labels=tuple(self.labels),
-                status=status,
+                notice=notice,
                 error=self._error,
                 paused=self.paused,
                 backend=self.cfg.output.backend,
@@ -420,6 +427,9 @@ class Engine:
             self._switch_tab()
         elif key == SKELETON_KEY:
             self.cfg.ui.show_skeleton = not self.cfg.ui.show_skeleton
+            self._set_notice(
+                f"skeleton {'on' if self.cfg.ui.show_skeleton else 'off'}", now
+            )
         elif key == MIRROR_KEY and self.mode == "hands":
             self.cfg.zones.mirror = not self.cfg.zones.mirror
             self._status = f"mirror {'on' if self.cfg.zones.mirror else 'off'}"
@@ -429,6 +439,12 @@ class Engine:
             else:
                 self.calibration.start()
         return True
+
+    def _set_notice(self, text: str, now: float | None = None) -> None:
+        """Show a bottom-left notice for a moment, then let it fade out."""
+
+        self._notice = text
+        self._notice_until = (time.monotonic() if now is None else now) + NOTICE_SECONDS
 
     def _switch_tab(self) -> None:
         """Swap between the front and side tabs without leaving a key down."""
@@ -493,7 +509,7 @@ class Engine:
         if self.mode == "hands":
             threshold = self.calibration.threshold()
             if threshold is None:
-                self._status = "calibration failed: move your hand further"
+                self._set_notice("calibration failed: move your hand further")
                 return
             self.cfg.zones.threshold = threshold
             self.gates.left.threshold = threshold
@@ -501,14 +517,14 @@ class Engine:
             self.gates.reset()
             try:
                 path = self.cfg.save()
-                self._status = f"threshold {threshold:.2f}, saved to {path}"
+                self._set_notice(f"threshold {threshold:.2f}, saved to {path}")
             except OSError as exc:
-                self._status = f"threshold {threshold:.2f}, save failed: {exc}"
+                self._set_notice(f"threshold {threshold:.2f}, save failed: {exc}")
             return
 
         result = self.calibration.finish()
         if result is None:
-            self._status = "calibration failed: move your hand further"
+            self._set_notice("calibration failed: move your hand further")
             return
         top, bottom = result
         self.cfg.zones.top = top
@@ -518,9 +534,9 @@ class Engine:
         self.mapper.reset()
         try:
             path = self.cfg.save()
-            self._status = f"calibrated {top:.2f}-{bottom:.2f}, saved to {path}"
+            self._set_notice(f"calibrated {top:.2f}-{bottom:.2f}, saved to {path}")
         except OSError as exc:
-            self._status = f"calibrated {top:.2f}-{bottom:.2f}, save failed: {exc}"
+            self._set_notice(f"calibrated {top:.2f}-{bottom:.2f}, save failed: {exc}")
 
     # -- camera recovery --------------------------------------------------
 

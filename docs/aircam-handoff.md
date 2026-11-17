@@ -4,8 +4,8 @@ Everything needed to pick this up again later: what it is, how it is installed,
 how one camera frame becomes a held key, every tuning knob, what was measured,
 and what is still broken.
 
-Version at time of writing: **0.5.1** (`6077c17`, plus `60a88c8` for the
-crossing fix). Test suite: **168 passed**, `pyflakes` clean.
+Version at time of writing: **0.6.1** (`eacad16` for 0.6.0 plus the HUD
+polish). Test suite: **195 passed**, `pyflakes` clean.
 
 - Source: [`src/aircam/`](../src/aircam/)
 - User-facing docs: [`README.md`](../README.md)
@@ -424,8 +424,11 @@ it is showing.
 One tile per keybind, lit when the palm line enters it; the horizontal hand
 height line; every hand drawn (yellow = driving, orange = other); a ring on
 stale/weak hands; HUD with fps, inference ms, backend, mode and `PAUSED`; a
-legend. The window uses `WINDOW_NORMAL | WINDOW_GUI_NORMAL`, which removes the
-Qt toolbar (pan/zoom/save) and status bar.
+legend. The HUD box has a fixed size and position (`hud_box()`), a gap below the
+tab strip, and a narrower background than the frame. The bottom-left line is
+only for calibration and skeleton notices, and it fades after
+`NOTICE_SECONDS`. The window uses `WINDOW_NORMAL | WINDOW_GUI_NORMAL`, which
+removes the Qt toolbar (pan/zoom/save) and status bar.
 
 Keys: `/` pause, `t` switch tab, `c` calibrate, `h` skeleton, `m` mirror (hands
 mode only), `\` quit (also `q`, `Esc`). The engine ignores any character that is
@@ -482,9 +485,10 @@ that a regression; aircam alone sustains the numbers above.
 ## 8. Verification
 
 ```bash
-/tmp/opencode/venv/bin/python -m pyflakes src tests
-/tmp/opencode/venv/bin/python -m pytest -q          # 168 passed
-~/.local/bin/aircam --version                       # aircam 0.5.1
+/tmp/opencode/flakevenv/bin/python -m pyflakes src tests
+SP=$(ls -d ~/.local/share/aircam/venv/lib/python*/site-packages)
+PYTHONPATH="$SP" python3 -m pytest -q                # 195 passed
+~/.local/bin/aircam --version                       # aircam 0.6.1
 systemctl --user is-active aircam.service           # active
 ```
 
@@ -555,10 +559,11 @@ Tests that pin the behaviour described above:
 | 0.5.0 | optical flow, idle hold, joint gate, motion-forward guessing |
 | 0.5.1 | crossing identity: both hands stay registered through a height crossing |
 | 0.6.0 | side tab: frame-difference movement input, highest blob wins, hold at height |
+| 0.6.1 | fixed-size HUD box, spaced below the tabs, fading calibration/skeleton notice |
 
-Commits: `6077c17` (0.5.1), `60a88c8` (crossing), `743de07` (0.5.0),
-`a9e63af` (optical flow), `9625162` (pause/quit + motion guess), `3a717fa`
-(pause `\`), `e4428fb` (two-hand/ghost/pad/no self-pause).
+Commits: `eacad16` (0.6.0 side tab), `6077c17` (0.5.1), `60a88c8` (crossing),
+`743de07` (0.5.0), `a9e63af` (optical flow), `9625162` (pause/quit + motion
+guess), `3a717fa` (pause `\`), `e4428fb` (two-hand/ghost/pad/no self-pause).
 
 ---
 

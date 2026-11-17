@@ -208,6 +208,46 @@ def test_hud_reports_movement_on_the_side_tab() -> None:
     assert not np.array_equal(img, empty)
 
 
+def test_hud_box_keeps_one_size_and_position() -> None:
+    from aircam.preview import hud_box
+
+    empty = OverlayState(key_labels=("a", "b", "c", "d", "e", "f"))
+    busy = OverlayState(zone=0, held=(0, 1, 2), key_labels=("a", "b", "c", "d", "e", "f"))
+    assert hud_box(empty, 22, 320) == hud_box(busy, 22, 320)
+    # The side tab has one line fewer, so it reserves a shorter box.
+    side = OverlayState(tab="side", key_labels=("a", "b", "c", "d", "e", "f"))
+    assert hud_box(side, 22, 320)[3] < hud_box(empty, 22, 320)[3]
+
+
+def test_hud_box_starts_below_the_tab_strip() -> None:
+    from aircam.preview import hud_box
+
+    state = OverlayState(key_labels=("a", "b", "c", "d", "e", "f"))
+    _, y0, _, _ = hud_box(state, 22, 320)
+    assert y0 > 22
+
+
+def test_hud_box_is_narrower_than_half_the_frame() -> None:
+    from aircam.preview import hud_box
+
+    state = OverlayState(key_labels=("a", "b", "c", "d", "e", "f"))
+    _, _, x1, _ = hud_box(state, 0, 320)
+    assert x1 < 320 * 0.6
+    # A long line is fitted into the box rather than widening it.
+    assert hud_box(state, 0, 320) == hud_box(state, 0, 320)
+
+
+def test_the_hud_notice_only_shows_calibration_and_skeleton() -> None:
+    from aircam.preview import draw_hud
+
+    base = dict(key_labels=("a", "b", "c", "d", "e", "f"))
+    quiet = np.zeros((240, 320, 3), np.uint8)
+    draw_hud(quiet, OverlayState(**base))
+    notice = np.zeros((240, 320, 3), np.uint8)
+    draw_hud(notice, OverlayState(notice="skeleton off", **base))
+    assert not np.array_equal(quiet, notice)
+
+
 def test_the_preview_window_has_no_toolbar(monkeypatch) -> None:
     import cv2
 

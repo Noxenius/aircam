@@ -36,7 +36,9 @@ class OverlayState:
     zone: int | None = None
     held: tuple[int, ...] = ()
     key_labels: tuple[str, ...] = ()
-    status: str = ""
+    # Bottom-left line. Only calibration and skeleton notices go here, so the
+    # corner stays empty during play instead of reporting every state change.
+    notice: str = ""
     error: str = ""
     paused: bool = False
     backend: str = ""
@@ -224,6 +226,24 @@ def draw_blobs(img: np.ndarray, blobs: tuple, driving=None) -> None:
             cv2.circle(img, centre, 10, colour, 1, cv2.LINE_AA)
 
 
+def hud_box(state: OverlayState, top: int, width: int) -> tuple[int, int, int, int]:
+    """The HUD rectangle as ``(x0, y0, x1, y1)``, independent of its contents.
+
+    The box is sized for the tallest line count the current tab can reach, so it
+    keeps one size and one position instead of growing and shrinking per frame,
+    and it starts a gap below the tab strip rather than touching it.
+    """
+
+    scale = 0.5 if width >= 480 else 0.36
+    line_h = max(11, int(round(20 * scale / 0.5)))
+    pad = max(4, int(round(10 * scale / 0.5)))
+    capacity = 4 if state.tab == "side" else 5
+    y0 = max(0, int(top)) + pad
+    box_h = pad * 2 + line_h * capacity
+    box_w = min(width - 2, max(120, int(round(250 * scale / 0.5))))
+    return 0, y0, box_w, y0 + box_h
+
+
 def draw_hud(img: np.ndarray, state: OverlayState, top: int = 0) -> None:
     height, width = img.shape[:2]
     # The default capture is 320x240, so the HUD has to fit a small frame
@@ -231,7 +251,8 @@ def draw_hud(img: np.ndarray, state: OverlayState, top: int = 0) -> None:
     scale = 0.5 if width >= 480 else 0.36
     line_h = max(11, int(round(20 * scale / 0.5)))
     pad = max(4, int(round(10 * scale / 0.5)))
-    top = max(0, int(top))
+    # Leave a gap below the tab strip so the two never read as one block.
+    _, top, box_w, box_bottom = hud_box(state, top, width)
     lines = [
         f"{state.fps:5.1f} fps  {state.inference_ms:4.1f} ms  {state.mode}",
         f"backend: {state.backend}" + ("  PAUSED" if state.paused else ""),
@@ -280,10 +301,8 @@ def draw_hud(img: np.ndarray, state: OverlayState, top: int = 0) -> None:
         )
         lines.append(f"held: {keys}")
 
-    box_h = pad * 2 + line_h * len(lines)
-    box_w = min(width, max(150, int(round(430 * scale / 0.5))))
     overlay = img.copy()
-    cv2.rectangle(overlay, (0, top), (box_w, top + box_h), (18, 18, 18), -1)
+    cv2.rectangle(overlay, (0, top), (box_w, box_bottom), (18, 18, 18), -1)
     cv2.addWeighted(overlay, 0.62, img, 0.38, 0, img)
     for i, line in enumerate(lines):
         colour = RED if state.paused else WHITE
@@ -296,12 +315,12 @@ def draw_hud(img: np.ndarray, state: OverlayState, top: int = 0) -> None:
     (tw, th), base = cv2.getTextSize(legend, FONT, legend_scale, 1)
     lx = max(pad, width - tw - pad)
     ly = height - max(6, int(round(14 * legend_scale / 0.45)))
-    # Keep the status line clear of the legend chip on the right.
+    # Keep the notice clear of the legend chip on the right.
     status_room = max(80, lx - pad - 12)
     if state.error:
         _text(img, _fit(state.error, status_room, scale), (pad, ly - line_h), scale, RED, 2)
-    elif state.status:
-        _text(img, _fit(state.status, status_room, scale), (pad, ly - line_h), scale, GREY, 1)
+    elif state.notice:
+        _text(img, _fit(state.notice, status_room, scale), (pad, ly - line_h), scale, GREY, 1)
     overlay = img.copy()
     cv2.rectangle(
         overlay,
