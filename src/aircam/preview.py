@@ -42,6 +42,11 @@ class OverlayState:
     backend: str = ""
     mode: str = "rows"
     thresholds: tuple[float, float] = (0.5, 0.5)
+    # Which tab is showing: "front" (hand landmarks) or "side" (movement).
+    tab: str = "front"
+    tabs: tuple[str, ...] = ("front", "side")
+    # Moving blobs on the side tab, highest first.
+    blobs: tuple = ()
 
 
 def _text(img: np.ndarray, text: str, org: tuple[int, int], scale: float = 0.55,
@@ -166,18 +171,80 @@ def draw_hand(img: np.ndarray, hand: Hand, show_skeleton: bool = True,
         cv2.circle(img, palm, 13, colour, 1, cv2.LINE_AA)
 
 
-def draw_hud(img: np.ndarray, state: OverlayState) -> None:
+def draw_tabs(img: np.ndarray, tabs: tuple[str, ...], active: str,
+              labels: dict[str, str] | None = None) -> int:
+    """Draw the tab strip along the top and return its bottom edge in pixels.
+
+    The strip is drawn before the HUD so the HUD can start below it instead of
+    covering the active tab.
+    """
+
+    height, width = img.shape[:2]
+    labels = labels or {}
+    scale = 0.5 if width >= 480 else 0.36
+    pad = 4
+    x = pad
+    bottom = pad
+    for name in tabs:
+        text = labels.get(name, name)
+        (tw, th), base = cv2.getTextSize(text, FONT, scale, 1)
+        chip_w = tw + 14
+        chip_h = th + base + 8
+        chip_y = pad
+        on = name == active
+        fill = (45, 120, 55) if on else (25, 25, 25)
+        colour = GREEN if on else GREY
+        cv2.rectangle(img, (x, chip_y), (x + chip_w, chip_y + chip_h), fill, -1)
+        cv2.rectangle(img, (x, chip_y), (x + chip_w, chip_y + chip_h),
+                      colour, 2 if on else 1)
+        _text(img, text, (x + 6, chip_y + th + 4), scale,
+              WHITE if on else colour, 1)
+        x += chip_w + pad
+        bottom = max(bottom, chip_y + chip_h)
+    return bottom
+
+
+def draw_blobs(img: np.ndarray, blobs: tuple, driving=None) -> None:
+    """Mark every moving blob, with the one driving the key highlighted."""
+
+    height, width = img.shape[:2]
+    for blob in blobs:
+        x0 = int((blob.x - blob.width / 2.0) * width)
+        y0 = int((blob.y - blob.height / 2.0) * height)
+        x1 = int((blob.x + blob.width / 2.0) * width)
+        y1 = int((blob.y + blob.height / 2.0) * height)
+        is_driving = driving is not None and blob is driving
+        colour = YELLOW if is_driving else ORANGE
+        thickness = 1 if blob.stale else 2
+        cv2.rectangle(img, (x0, y0), (x1, y1), colour, thickness, cv2.LINE_AA)
+        centre = (int(blob.x * width), int(blob.y * height))
+        cv2.circle(img, centre, 6, colour, thickness, cv2.LINE_AA)
+        cv2.line(img, (0, centre[1]), (width, centre[1]), colour, 1, cv2.LINE_AA)
+        if blob.stale:
+            cv2.circle(img, centre, 10, colour, 1, cv2.LINE_AA)
+
+
+def draw_hud(img: np.ndarray, state: OverlayState, top: int = 0) -> None:
     height, width = img.shape[:2]
     # The default capture is 320x240, so the HUD has to fit a small frame
     # without covering the key tiles.
     scale = 0.5 if width >= 480 else 0.36
     line_h = max(11, int(round(20 * scale / 0.5)))
     pad = max(4, int(round(10 * scale / 0.5)))
+    top = max(0, int(top))
     lines = [
         f"{state.fps:5.1f} fps  {state.inference_ms:4.1f} ms  {state.mode}",
         f"backend: {state.backend}" + ("  PAUSED" if state.paused else ""),
     ]
-    if state.mode == "hands":
+    if state.tab == "side":
+        if state.blobs:
+            heights = " ".join(
+                f"{b.y:.2f}" + ("*" if b.stale else "") for b in state.blobs[:3]
+            )
+            lines.append("move: " + heights)
+        else:
+            lines.append("no movement")
+    elif state.mode == "hands":
         if state.hands:
             sides = []
             for hand in state.hands:
@@ -216,15 +283,15 @@ def draw_hud(img: np.ndarray, state: OverlayState) -> None:
     box_h = pad * 2 + line_h * len(lines)
     box_w = min(width, max(150, int(round(430 * scale / 0.5))))
     overlay = img.copy()
-    cv2.rectangle(overlay, (0, 0), (box_w, box_h), (18, 18, 18), -1)
+    cv2.rectangle(overlay, (0, top), (box_w, top + box_h), (18, 18, 18), -1)
     cv2.addWeighted(overlay, 0.62, img, 0.38, 0, img)
     for i, line in enumerate(lines):
         colour = RED if state.paused else WHITE
-        _text(img, line, (pad, pad + line_h - 4 + i * line_h), scale, colour, 1)
+        _text(img, line, (pad, top + pad + line_h - 4 + i * line_h), scale, colour, 1)
 
-    legend = "/ pause  c calibrate  h skeleton  \\ quit"
+    legend = "/ pause  t tab  c calibrate  h skeleton  \\ quit"
     if state.mode == "hands":
-        legend = "/ pause  c calibrate  h skeleton  m mirror  \\ quit"
+        legend = "/ pause  t tab  c calibrate  h skeleton  m mirror  \\ quit"
     legend_scale = 0.45 if width >= 480 else 0.32
     (tw, th), base = cv2.getTextSize(legend, FONT, legend_scale, 1)
     lx = max(pad, width - tw - pad)
@@ -249,10 +316,23 @@ def draw_hud(img: np.ndarray, state: OverlayState) -> None:
 
 def render(frame_bgr: np.ndarray, mapper: ZoneMapper, state: OverlayState,
            labels: list[str], show_skeleton: bool = True,
-           mode: str = "rows") -> np.ndarray:
+           mode: str = "rows", tab: str | None = None) -> np.ndarray:
     img = frame_bgr.copy()
     held = set(state.held)
-    if mode == "hands":
+    active_tab = state.tab if tab is None else tab
+    strip = 0
+    if state.tabs:
+        strip = draw_tabs(
+            img, state.tabs, active_tab,
+            {"front": "front", "side": "side"},
+        )
+    if active_tab == "side":
+        # The side tab never draws hands: it has no landmarks to draw, and the
+        # front path must stay untouched.
+        draw_zones(img, mapper, held, labels)
+        driving = state.blobs[0] if state.blobs else None
+        draw_blobs(img, state.blobs, driving)
+    elif mode == "hands":
         draw_thresholds(img, state.thresholds, held, labels)
         for index, hand in enumerate(state.hands):
             colour = ORANGE if index == 0 else CYAN
@@ -264,7 +344,7 @@ def render(frame_bgr: np.ndarray, mapper: ZoneMapper, state: OverlayState,
         for hand in state.hands or ((state.hand,) if state.hand else ()):
             driving = state.hand is not None and hand is state.hand
             draw_hand(img, hand, show_skeleton, YELLOW if driving else ORANGE)
-    draw_hud(img, state)
+    draw_hud(img, state, top=strip)
     return img
 
 

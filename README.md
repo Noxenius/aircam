@@ -47,6 +47,15 @@ special hardware.
   a hand that was flicking keeps flicking at the speed it had, which is what
   registers the air note it was reaching for. The key therefore stays at roughly
   the right place and is picked up again the moment the hand is detected.
+* **Two tabs: front and side.** The front tab is the hand landmark path above.
+  The side tab replaces hand detection with frame differencing, for a camera
+  beside the player where a hand is edge-on and the landmark model keeps losing
+  it: anything that moves in front of the camera counts as input, the highest
+  moving region picks the row, and a region that stops moving keeps its height
+  held for `side.hold_frames` frames, so resting a hand at a height holds the
+  key. `t` in the preview switches tabs (or start on it with `--tab side`).
+  The two tabs are independent: the side tab has its own frame history, blobs
+  and mapper, and the front detection is untouched while it is showing.
 * **Both hands stay registered when they cross.** MediaPipe labels handedness
   per frame, and when two hands cross heights the labels can swap, which would
   hand one hand's tracked history to the other and lose whichever hand was
@@ -126,8 +135,9 @@ aircam run                                       # starts tracking
 ```
 
 `aircam` downloads the ~8 MB hand model on first run. Press `\` (or `q`/`Esc`)
-in the preview to quit, `/` to pause output, `c` to recalibrate the height band
-and `h` to toggle the skeleton. In two-hand mode `m` flips left and right.
+in the preview to quit, `/` to pause output, `t` to switch between the front and
+side tabs, `c` to recalibrate the height band and `h` to toggle the skeleton. In
+two-hand mode `m` flips left and right.
 
 To start it with your desktop session:
 
@@ -243,6 +253,12 @@ the effective values. The interesting knobs:
 | `zones` | `left_key` / `right_key` | keys for the two-hand mode |
 | `zones` | `threshold` | press line for the two-hand mode |
 | `zones` | `mirror` | swap the left and right hand |
+| `side` | `enabled` | start on the side tab instead of the front one |
+| `side` | `threshold` | per-pixel difference that counts as movement (grey levels) |
+| `side` | `min_area` | smallest moving blob worth reporting, as a frame fraction |
+| `side` | `blur` | odd blur kernel applied before differencing (`0` = off) |
+| `side` | `dilate` | dilation passes, so a thin moving edge becomes one blob |
+| `side` | `hold_frames` | frames a stopped blob keeps its height held |
 | `zones` | `hysteresis` | sticky band around a boundary (`0` = press on the crossing frame) |
 | `zones` | `min_dwell_ms` | how long a new row must persist (`0` = instant) |
 | `zones` | `release_delay_ms` | how long a left row stays held (`0` = release instantly) |
@@ -277,7 +293,8 @@ buys steadiness with added latency.
 
 Useful `run` flags: `--camera 1`, `--source clip.mp4`, `--backend dry-run`,
 `--no-preview`, `--top 0.1 --bottom 0.9`, `--keys a s d f g h`,
-`--mode hands --left-key a --right-key b --threshold 0.5 --mirror`.
+`--mode hands --left-key a --right-key b --threshold 0.5 --mirror`,
+`--tab side`.
 
 Latency and rate flags:
 
@@ -298,6 +315,7 @@ Latency and rate flags:
 | `--rotate 90` | turn every frame, for a camera mounted on its side |
 | `--sideways` / `--no-sideways` | retry a missed hand turned 90/270, or single-pass only |
 | `--stats` | print fps, inference ms and frame-to-key ms every second |
+| `--tab front\|side` | start on the hand landmark tab or the movement tab |
 
 `aircam doctor --probe` opens the camera for a second and prints the mode and
 rate it actually delivers, plus the virtual keyboard's `/dev/input/eventN` node

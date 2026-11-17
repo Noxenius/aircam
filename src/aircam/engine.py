@@ -14,6 +14,7 @@ from .config import Config
 from .hands import HandGates, build_gates, split_hands
 from .mapper import ZoneMapper
 from .preview import OverlayState, Preview, render
+from .side import SideTracker, pick_blob
 from .tracker import HandTracker, ModelError, pick_hand
 
 PAUSE_KEY = "/"
@@ -27,6 +28,9 @@ QUIT_KEYS = ("\\", "q", "esc")
 CALIBRATE_KEY = "c"
 SKELETON_KEY = "h"
 MIRROR_KEY = "m"
+TAB_KEY = "t"
+
+TABS = ("front", "side")
 
 RELOAD_INTERVAL = 1.0
 
@@ -91,6 +95,9 @@ class Engine:
         self.gates = self._build_gates()
         self.labels = self._build_labels()
         self.key_state: output_mod.KeyState | None = None
+        self.side = SideTracker(cfg.side)
+        self.side_mapper = self._build_mapper()
+        self.tab = "side" if cfg.side.enabled else "front"
         self.preview = Preview(cfg.ui.window, cfg.ui.scale)
         self.paused = False
         self.calibration = Calibration()
@@ -188,6 +195,7 @@ class Engine:
             self.key_state.release_all()
         if self.backend is not None:
             self.backend.close()
+        self.side.close()
         self.tracker.close()
         self.camera.close()
         self.preview.close()
@@ -250,27 +258,43 @@ class Engine:
                 self._empty_reconnects = 0
                 now = frame.timestamp
                 self._fps.append(now)
-                started = time.perf_counter()
-                # The skeleton is only needed when the preview will draw it.
-                hands = self.tracker.detect(
-                    frame.image, now,
-                    landmarks=self.preview_enabled and self.cfg.ui.show_skeleton,
-                )
-                self._inference_ms = (time.perf_counter() - started) * 1000.0
-                self._maybe_reload(now)
-                hand = pick_hand(hands)
-                if self.calibration.active:
-                    if hand is not None and not hand.stale:
-                        self.calibration.add(hand.palm_y)
-                    if self.calibration.remaining <= 0:
-                        self._finish_calibration()
+                blobs = ()
+                if self.tab == "side":
+                    # The side tab replaces the front detection for this frame
+                    # instead of running alongside it: frame differencing is
+                    # cheap, and the landmark model has nothing to add to an
+                    # edge-on hand. The front path below is untouched.
+                    started = time.perf_counter()
+                    blobs = self.side.detect(frame.image, now)
+                    self._inference_ms = (time.perf_counter() - started) * 1000.0
+                    hands = []
+                    hand = None
+                    self._maybe_reload(now)
+                    zones = self._side_zones(blobs, now)
+                else:
+                    started = time.perf_counter()
+                    # The skeleton is only needed when the preview will draw it.
+                    hands = self.tracker.detect(
+                        frame.image, now,
+                        landmarks=self.preview_enabled and self.cfg.ui.show_skeleton,
+                    )
+                    self._inference_ms = (time.perf_counter() - started) * 1000.0
+                    self._maybe_reload(now)
+                    hand = pick_hand(hands)
+                    if self.calibration.active:
+                        if hand is not None and not hand.stale:
+                            self.calibration.add(hand.palm_y)
+                        if self.calibration.remaining <= 0:
+                            self._finish_calibration()
 
-                zones = self._zones_for(hands, hand, now)
+                    zones = self._zones_for(hands, hand, now)
                 if self.key_state is not None and not self.paused:
                     self.key_state.apply(zones)
                     self._latency.append((time.monotonic() - now) * 1000.0)
 
-                if not self._handle_preview(frame.image, hands, hand, zones, now):
+                if not self._handle_preview(
+                    frame.image, hands, hand, zones, now, blobs
+                ):
                     break
                 self._maybe_report_stats(now)
         except KeyboardInterrupt:
@@ -301,7 +325,18 @@ class Engine:
         driving = pick_hand(hands) or hand
         return self.mapper.update(driving.palm_y if driving is not None else None, now)
 
-    def _handle_preview(self, image, hands, hand, zones: set[int], now: float) -> bool:
+    def _side_zones(self, blobs, now: float) -> set[int]:
+        """Zones for the side tab: only the highest moving blob drives a key."""
+
+        if self.paused:
+            return set()
+        driving = pick_blob(list(blobs))
+        return self.side_mapper.update(
+            driving.y if driving is not None else None, now
+        )
+
+    def _handle_preview(self, image, hands, hand, zones: set[int], now: float,
+                        blobs=()) -> bool:
         if not self.preview_enabled:
             return True
 
@@ -337,7 +372,8 @@ class Engine:
                 inference_ms=self._inference_ms,
                 hand=hand,
                 hands=shown,
-                zone=self.mapper.zone if self.mode == "rows" else None,
+                zone=(self.side_mapper.zone if self.tab == "side"
+                      else self.mapper.zone if self.mode == "rows" else None),
                 held=tuple(sorted(zones)),
                 key_labels=tuple(self.labels),
                 status=status,
@@ -346,10 +382,14 @@ class Engine:
                 backend=self.cfg.output.backend,
                 mode=self.mode,
                 thresholds=(self.gates.left.threshold, self.gates.right.threshold),
+                tab=self.tab,
+                tabs=TABS,
+                blobs=tuple(blobs),
             )
             image = render(
-                image, self.mapper, state, self.labels,
-                self.cfg.ui.show_skeleton, mode=self.mode,
+                image, self.side_mapper if self.tab == "side" else self.mapper,
+                state, self.labels, self.cfg.ui.show_skeleton,
+                mode=self.mode, tab=self.tab,
             )
             result = self.preview.show(image)
         else:
@@ -373,8 +413,11 @@ class Engine:
             if self.paused:
                 self.mapper.reset()
                 self.gates.reset()
+                self.side_mapper.reset()
                 if self.key_state is not None:
                     self.key_state.release_all()
+        elif key == TAB_KEY:
+            self._switch_tab()
         elif key == SKELETON_KEY:
             self.cfg.ui.show_skeleton = not self.cfg.ui.show_skeleton
         elif key == MIRROR_KEY and self.mode == "hands":
@@ -386,6 +429,19 @@ class Engine:
             else:
                 self.calibration.start()
         return True
+
+    def _switch_tab(self) -> None:
+        """Swap between the front and side tabs without leaving a key down."""
+
+        index = TABS.index(self.tab) if self.tab in TABS else 0
+        self.tab = TABS[(index + 1) % len(TABS)]
+        self.mapper.reset()
+        self.gates.reset()
+        self.side_mapper.reset()
+        self.side.reset()
+        if self.key_state is not None:
+            self.key_state.release_all()
+        self._status = f"tab: {self.tab}"
 
     def _is_air_key(self, key: str) -> bool:
         """True when this character is one aircam itself sends as air input."""
@@ -488,6 +544,8 @@ class Engine:
                 self.tracker.reset()
                 self.mapper.reset()
                 self.gates.reset()
+                self.side_mapper.reset()
+                self.side.reset()
                 if self.key_state is not None:
                     self.key_state.release_all()
             except CameraError as exc:
@@ -529,6 +587,8 @@ class Engine:
 
     def _apply_reload(self, fresh: Config) -> None:
         self.cfg.zones = fresh.zones
+        self.cfg.side = fresh.side
+        self.side.cfg = fresh.side
         self.cfg.tracking.smoothing = fresh.tracking.smoothing
         self.cfg.tracking.fast_motion = fresh.tracking.fast_motion
         self.cfg.tracking.hold_frames = fresh.tracking.hold_frames
@@ -546,6 +606,7 @@ class Engine:
         self.cfg.ui.show_skeleton = fresh.ui.show_skeleton
         self._air_codes = self._collect_air_codes()
         self.mapper = self._build_mapper()
+        self.side_mapper = self._build_mapper()
         self.gates = self._build_gates()
         self.labels = self._build_labels()
         if self.key_state is not None:

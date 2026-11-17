@@ -211,6 +211,41 @@ class ZoneConfig:
 
 
 @dataclass
+class SideConfig:
+    """Side-tracking tab: movement instead of hand landmarks.
+
+    The camera beside the player sees the hand edge-on, where the landmark model
+    is weakest. This path differences consecutive frames instead, so anything
+    that moves counts as input. It is completely separate from the front
+    detection: its own frame history, blobs and mapper.
+    """
+
+    # Start on the side tab instead of the front one.
+    enabled: bool = False
+    # Per-pixel difference that counts as movement, in grey levels.
+    threshold: int = 20
+    # Smallest blob worth reporting, as a fraction of the frame area.
+    min_area: float = 0.002
+    # Odd blur kernel applied before differencing; 0 or 1 disables it.
+    blur: int = 5
+    # Dilation passes, so a thin moving edge becomes one blob.
+    dilate: int = 2
+    # Frames a blob that stopped moving keeps its last height held, which is
+    # what keeps the key down while the hand rests at a height.
+    hold_frames: int = 6
+
+    def __post_init__(self) -> None:
+        self.enabled = bool(self.enabled)
+        self.threshold = min(255, max(1, int(self.threshold)))
+        self.min_area = min(1.0, max(0.0, float(self.min_area)))
+        self.blur = max(0, int(self.blur))
+        if self.blur and self.blur % 2 == 0:
+            self.blur += 1
+        self.dilate = min(16, max(0, int(self.dilate)))
+        self.hold_frames = min(120, max(0, int(self.hold_frames)))
+
+
+@dataclass
 class OutputConfig:
     backend: str = "uinput"
     device_name: str = "aircam virtual keyboard"
@@ -247,6 +282,7 @@ class Config:
     camera: CameraConfig = field(default_factory=CameraConfig)
     tracking: TrackingConfig = field(default_factory=TrackingConfig)
     zones: ZoneConfig = field(default_factory=ZoneConfig)
+    side: SideConfig = field(default_factory=SideConfig)
     output: OutputConfig = field(default_factory=OutputConfig)
     ui: UiConfig = field(default_factory=UiConfig)
     path: Path | None = None
@@ -282,6 +318,7 @@ def to_toml(cfg: Config) -> str:
         "camera": cfg.camera,
         "tracking": cfg.tracking,
         "zones": cfg.zones,
+        "side": cfg.side,
         "output": cfg.output,
         "ui": cfg.ui,
     }
@@ -305,6 +342,7 @@ def from_dict(data: dict, path: Path | None = None) -> Config:
         camera=section("camera", CameraConfig),
         tracking=section("tracking", TrackingConfig),
         zones=section("zones", ZoneConfig),
+        side=section("side", SideConfig),
         output=section("output", OutputConfig),
         ui=section("ui", UiConfig),
         path=path,

@@ -134,6 +134,7 @@ same path. `SIGTERM` releases all keys and exits cleanly.
 | `--source PATH` | video file, device path, or `synthetic` |
 | `--backend uinput\|ydotool\|dry-run` | output backend |
 | `--mode rows\|hands` | six height rows, or left/right threshold gates |
+| `--tab front\|side` | start on the hand landmark tab or the movement tab |
 | `--keys K...` | one key per row, top first |
 | `--simple` | one key for the whole band (`zones.simple_key`, default `space`) |
 | `--left-key` / `--right-key` | keys for the two-hand mode |
@@ -225,6 +226,13 @@ clamped/validated in `__post_init__`.
 | `left_key` / `right_key` | `"a"` / `"b"` | two-hand mode |
 | `threshold` | `0.5` | two-hand press line |
 | `mirror` | `false` | swap left and right |
+
+| `side` | `enabled` | `false` | start on the side tab instead of the front one |
+| `side` | `threshold` | `20` | per-pixel difference that counts as movement (grey levels) |
+| `side` | `min_area` | `0.002` | smallest moving blob worth reporting, as a frame fraction |
+| `side` | `blur` | `5` | odd blur kernel before differencing (`0` = off) |
+| `side` | `dilate` | `2` | dilation passes, so a thin moving edge becomes one blob |
+| `side` | `hold_frames` | `6` | frames a stopped blob keeps its height held |
 
 ### `[output]`
 
@@ -387,6 +395,30 @@ The device is created with `BUS_USB`, `EV_KEY` bits for every configured key,
 `EV_REP`, best-effort `UI_SET_PHYS`, then `UI_DEV_SETUP` + `UI_DEV_CREATE`.
 `event_node()` finds the `/dev/input/eventN` node for `doctor --probe`.
 
+### 5.9 Side tab (`side.py`)
+
+A second, independent input path for a camera beside the player, where the hand
+is edge-on and the landmark model is weakest. It does not detect hands: it
+differences consecutive frames, so anything that moves counts as input.
+
+```
+frame ─► grey ─► blur ─► absdiff(previous) ─► threshold ─► open ─► dilate
+                                                                    │
+                              blobs (highest first) ◄─ contours ◄────┘
+                                    │
+                          pick_blob (highest, moving first)
+                                    │
+                          side_mapper.update(y) ─► KeyState
+```
+
+Only the highest moving blob drives a key, so a lower hand cannot double a
+note. A blob that stops moving keeps its last height for `side.hold_frames`
+frames, which holds the key while a hand rests at a height. `Engine.tab`
+selects the path; `t` switches it and releases every key first. The side tab
+owns its `SideTracker`, its `ZoneMapper` (`side_mapper`) and its frame history,
+so the front detection, mapper, gates and hold-over state are untouched while
+it is showing.
+
 ### 5.10 Preview (`preview.py`)
 
 One tile per keybind, lit when the palm line enters it; the horizontal hand
@@ -395,10 +427,10 @@ stale/weak hands; HUD with fps, inference ms, backend, mode and `PAUSED`; a
 legend. The window uses `WINDOW_NORMAL | WINDOW_GUI_NORMAL`, which removes the
 Qt toolbar (pan/zoom/save) and status bar.
 
-Keys: `/` pause, `c` calibrate, `h` skeleton, `m` mirror (hands mode only),
-`\` quit (also `q`, `Esc`). The engine ignores any character that is one of its
-own air keys (`_is_air_key` / `_collect_air_codes`), because the virtual keyboard
-types into the focused window — usually the preview.
+Keys: `/` pause, `t` switch tab, `c` calibrate, `h` skeleton, `m` mirror (hands
+mode only), `\` quit (also `q`, `Esc`). The engine ignores any character that is
+one of its own air keys (`_is_air_key` / `_collect_air_codes`), because the
+virtual keyboard types into the focused window — usually the preview.
 
 ---
 
@@ -522,6 +554,7 @@ Tests that pin the behaviour described above:
 | 0.4.2 | pause `/`, quit `\` |
 | 0.5.0 | optical flow, idle hold, joint gate, motion-forward guessing |
 | 0.5.1 | crossing identity: both hands stay registered through a height crossing |
+| 0.6.0 | side tab: frame-difference movement input, highest blob wins, hold at height |
 
 Commits: `6077c17` (0.5.1), `60a88c8` (crossing), `743de07` (0.5.0),
 `a9e63af` (optical flow), `9625162` (pause/quit + motion guess), `3a717fa`

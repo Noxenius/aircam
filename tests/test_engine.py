@@ -494,6 +494,98 @@ def test_reload_rebuilds_labels_and_keys(tmp_path) -> None:
     assert engine.key_state.codes[0] == keymap.key_code("1")
 
 
+def test_side_tab_drives_the_row_from_movement_only() -> None:
+    # The side tab has no hands and no landmarks: a moving region is the input.
+    class MovingCamera(FakeCamera):
+        def read(self):
+            frame = super().read()
+            if frame is None:
+                return None
+            image = frame.image.copy()
+            # A blob that walks down the frame, one row per frame.
+            y = 4 + (self._index % 5) * 8
+            image[y:y + 6, 8:56] = 255
+            return Frame(image, frame.index, frame.timestamp,
+                         frame.width, frame.height)
+
+    class NoHandsTracker(FakeTracker):
+        def detect(self, image, timestamp, landmarks=True):
+            raise AssertionError("the side tab must not run hand detection")
+
+    cfg = Config()
+    cfg.output.backend = "dry-run"
+    cfg.ui.preview = False
+    cfg.zones.top = 0.0
+    cfg.zones.bottom = 1.0
+    cfg.zones.hysteresis = 0.0
+    cfg.zones.min_dwell_ms = 0
+    cfg.zones.release_delay_ms = 0
+    cfg.side.enabled = True
+    cfg.side.blur = 0
+    cfg.side.dilate = 0
+    cfg.side.min_area = 0.001
+    camera = MovingCamera([0.0] * 8)
+    backend = DryRunKeyboard()
+    engine = Engine(cfg, preview=False, backend=backend, camera=camera,
+                    tracker=NoHandsTracker(camera))
+    assert engine.tab == "side"
+    assert engine.run() == 0
+    presses = [entry[1] for entry in backend.log if entry[0] == "press"]
+    assert presses
+    assert all(code in {keymap.key_code(k) for k in cfg.zones.keys}
+               for code in presses)
+    assert backend.held == set()
+
+
+def test_side_tab_only_the_highest_blob_drives_a_key() -> None:
+    from aircam.side import SideBlob
+
+    engine, backend, _, _ = make_engine([0.0] * 4)
+    engine.tab = "side"
+    high = SideBlob(x=0.5, y=0.05, width=0.2, height=0.1, area=0.02)
+    low = SideBlob(x=0.5, y=0.95, width=0.2, height=0.1, area=0.02)
+    zones = engine._side_zones([low, high], 1.0)
+    assert zones == {0}
+    zones = engine._side_zones([low, high], 1.1)
+    assert zones == {0}
+
+
+def test_side_tab_holds_the_key_when_the_blob_stops() -> None:
+    from aircam.side import SideBlob
+
+    engine, _, _, _ = make_engine([0.0] * 4)
+    engine.tab = "side"
+    moving = SideBlob(x=0.5, y=0.5, width=0.2, height=0.1, area=0.02)
+    assert engine._side_zones([moving], 1.0) == {3}
+    held = SideBlob(x=0.5, y=0.5, width=0.2, height=0.1, area=0.02, stale=True)
+    assert engine._side_zones([held], 1.05) == {3}
+
+
+def test_switching_tabs_releases_every_key() -> None:
+    engine, backend, _, _ = make_engine([0.05] * 4)
+    engine.key_state = engine._build_key_state()
+    engine.tab = "front"
+    engine.mapper.update(0.05, 1.0)
+    engine.key_state.apply({0})
+    assert backend.held
+    engine._switch_tab()
+    assert engine.tab == "side"
+    assert backend.held == set()
+    engine._switch_tab()
+    assert engine.tab == "front"
+
+
+def test_the_side_tab_keeps_its_own_mapper() -> None:
+    # The side tab has a separate mapper, so its rows never move the front one.
+    engine, _, _, _ = make_engine([0.05] * 4)
+    assert engine.side_mapper is not engine.mapper
+    engine.tab = "side"
+    engine._side_zones([], 1.0)
+    engine.side_mapper.update(0.95, 1.0)
+    assert engine.side_mapper.zone == 5
+    assert engine.mapper.zone is None
+
+
 def test_reload_detects_a_saved_config(tmp_path) -> None:
     engine, _ = make_hands_engine([0.2] * 5, [0.8] * 5)
     path = tmp_path / "config.toml"

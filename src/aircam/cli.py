@@ -34,6 +34,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         cfg.output.backend = args.backend
     if args.mode is not None:
         cfg.zones.mode = args.mode
+    if args.tab is not None:
+        cfg.side.enabled = args.tab == "side"
     if args.keys is not None:
         cfg.zones = cfg.zones.with_keys(args.keys)
     if args.simple:
@@ -458,6 +460,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--backend", choices=["uinput", "ydotool", "dry-run"])
     run.add_argument("--mode", choices=["rows", "hands"],
                      help="rows: six height zones; hands: left/right threshold gates")
+    run.add_argument("--tab", choices=["front", "side"],
+                     help="start on the front (hand landmarks) or side (movement) tab")
     run.add_argument("--keys", nargs="+", metavar="KEY", help="one key per air zone, top first")
     run.add_argument("--simple", action="store_true", help="one key for the whole band")
     run.add_argument("--left-key", help="key held while the left hand is above the line")

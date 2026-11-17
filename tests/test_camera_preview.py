@@ -152,6 +152,62 @@ def test_hud_reports_a_hand_even_without_a_zone() -> None:
     assert cv2.countNonZero(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)) > 0
 
 
+def test_render_draws_the_tab_strip_and_starts_the_hud_below_it() -> None:
+    frame = np.zeros((240, 320, 3), np.uint8)
+    mapper = ZoneMapper(top=0.1, bottom=0.9)
+    state = OverlayState(fps=30.0, key_labels=("a", "b", "c", "d", "e", "f"),
+                         tabs=("front", "side"), tab="side")
+    out = render(frame, mapper, state, list(state.key_labels))
+    assert out.shape == frame.shape
+    # The strip is drawn along the top edge, above the HUD's first line.
+    assert out[6, 10].sum() > 0
+
+
+def test_render_side_tab_marks_blobs_and_no_hands() -> None:
+    from aircam.side import SideBlob
+
+    frame = np.zeros((240, 320, 3), np.uint8)
+    mapper = ZoneMapper(top=0.1, bottom=0.9)
+    blob = SideBlob(x=0.5, y=0.25, width=0.2, height=0.1, area=0.02)
+    state = OverlayState(fps=30.0, key_labels=("a", "b", "c", "d", "e", "f"),
+                         tabs=("front", "side"), tab="side", blobs=(blob,))
+    out = render(frame, mapper, state, list(state.key_labels))
+    # The blob centre is marked even though there is no hand at all.
+    assert out[60, 160].sum() > 0
+
+
+def test_render_side_tab_does_not_draw_a_hand() -> None:
+    frame = np.zeros((240, 320, 3), np.uint8)
+    mapper = ZoneMapper(top=0.1, bottom=0.9)
+    hand = Hand(palm_x=0.5, palm_y=0.2, scale=0.2,
+                landmarks=[(0.5, 0.2)] * 21, label="right", score=0.9)
+    base = dict(fps=30.0, zone=0, held=(0,),
+                key_labels=("a", "b", "c", "d", "e", "f"),
+                tabs=("front", "side"), tab="side")
+    with_hand = render(frame, mapper, OverlayState(hand=hand, hands=(hand,), **base),
+                       list(base["key_labels"]))
+    without = render(frame, mapper, OverlayState(**base),
+                     list(base["key_labels"]))
+    # The side tab never draws the front path's hands, so the frame is the same
+    # with or without one.
+    assert np.array_equal(with_hand, without)
+
+
+def test_hud_reports_movement_on_the_side_tab() -> None:
+    from aircam.preview import draw_hud
+    from aircam.side import SideBlob
+
+    blob = SideBlob(x=0.5, y=0.42, width=0.2, height=0.1, area=0.02)
+    state = OverlayState(tab="side", blobs=(blob,),
+                         key_labels=("a", "b", "c", "d", "e", "f"))
+    img = np.zeros((240, 320, 3), np.uint8)
+    draw_hud(img, state)
+    empty = np.zeros((240, 320, 3), np.uint8)
+    draw_hud(empty, OverlayState(tab="side",
+                                 key_labels=("a", "b", "c", "d", "e", "f")))
+    assert not np.array_equal(img, empty)
+
+
 def test_the_preview_window_has_no_toolbar(monkeypatch) -> None:
     import cv2
 

@@ -37,7 +37,7 @@ def test_round_trip_through_toml(tmp_path: Path) -> None:
 def test_saved_file_is_parseable_toml(tmp_path: Path) -> None:
     path = config_mod.Config().save(tmp_path / "config.toml")
     data = tomllib.loads(path.read_text())
-    assert set(data) == {"camera", "tracking", "zones", "output", "ui"}
+    assert set(data) == {"camera", "tracking", "zones", "side", "output", "ui"}
     assert data["zones"]["count"] == 6
 
 

@@ -27,6 +27,7 @@ camera ──► tracker ──► pick_hand ──► mapper / gates ──► 
 | `src/aircam/camera.py` | `Camera`, `Frame`, `CameraError` | yes (camera or video file) |
 | `src/aircam/tracker.py` | `HandTracker`, `Hand`, `pick_hand`, `ensure_model`, `ModelError` | yes (model file) |
 | `src/aircam/motion.py` | `HandMotion`, `Motion` — sparse LK on a seeded palm patch | no (numpy/OpenCV only) |
+| `src/aircam/side.py` | `SideTracker`, `SideBlob`, `pick_blob` — frame differencing for the side tab | no (numpy/OpenCV only) |
 | `src/aircam/engine.py` | `Engine` main loop, `Calibration`, preview key handling, reload, reconnect | yes |
 | `src/aircam/preview.py` | `render`, `Preview`, `OverlayState` | yes (display) |
 | `src/aircam/cli.py` | argparse subcommands and the `run` default | yes |
@@ -63,6 +64,31 @@ per-hand state is updated, with a `0.05` separation guard. MediaPipe's
 handedness labels swap when two hands cross heights, and every per-label
 structure (smoothing, hold-over, flow seeds) would otherwise move one hand's
 history to the other. Smoothing runs after identity is settled.
+
+## Side tab
+
+`side.py` is a second, independent input path for a camera beside the player,
+where a hand is edge-on and the landmark model is weakest. It does not detect
+hands at all: it differences consecutive frames, so anything that moves in
+front of the camera counts as input.
+
+```
+frame ─► grey ─► blur ─► absdiff(previous) ─► threshold ─► open ─► dilate
+                                                                    │
+                              blobs (highest first) ◄─ contours ◄────┘
+                                    │
+                          pick_blob (highest, moving first)
+                                    │
+                          side_mapper.update(y) ─► KeyState
+```
+
+Only the highest moving blob drives a key, the same rule as the front path, so
+a lower hand cannot double a note. A blob that stops moving keeps its last
+height for `side.hold_frames` frames, which is what holds the key while a hand
+rests at a height. `Engine.tab` selects the path; `t` switches it and releases
+every key first. The side tab has its own `SideTracker`, its own `ZoneMapper`
+(`side_mapper`) and its own frame history, so the front detection, mapper,
+gates and hold-over state are never touched while it is showing.
 
 ## Missing hands
 
