@@ -181,12 +181,17 @@ class ZoneMapper:
                 self._candidate = None
                 self._deadlines[target] = now + self.release_delay
 
+        # Only one row is ever held. A release delay must not keep a lower row
+        # down while the hand is already in a higher one: that reads as two notes
+        # at once, and holding a top tile has to ignore the tiles below it. The
+        # delay therefore only applies once the hand has left the band entirely.
         active: set[int] = set()
         if self.zone is not None:
             active.add(self.zone)
-        for index, deadline in self._deadlines.items():
-            if now < deadline:
-                active.add(index)
+        else:
+            for index, deadline in self._deadlines.items():
+                if now < deadline:
+                    active.add(index)
 
         for index in list(self._deadlines):
             if index not in active:

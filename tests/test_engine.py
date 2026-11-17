@@ -570,6 +570,17 @@ def test_side_tab_only_the_highest_blob_drives_a_key() -> None:
     assert zones == {0}
 
 
+def test_side_tab_holds_the_top_tile_while_a_lower_blob_moves() -> None:
+    from aircam.side import SideBlob
+
+    engine, _, _, _ = make_engine([0.0] * 4)
+    engine.tab = "side"
+    held = SideBlob(x=0.5, y=0.05, width=0.2, height=0.1, area=0.02, stale=True)
+    moving = SideBlob(x=0.5, y=0.95, width=0.2, height=0.1, area=0.02)
+    assert engine._side_zones([moving, held], 1.0) == {0}
+    assert engine._side_zones([moving, held], 1.5) == {0}
+
+
 def test_side_tab_holds_the_key_when_the_blob_stops() -> None:
     from aircam.side import SideBlob
 

@@ -46,6 +46,10 @@ special hardware.
   `zones.hold_ms` is `0` by default, which holds indefinitely: the landmark
   model drops a still hand, so silence must never release the key on its own.
   Only a new height, the bottom dead zone, pause or a reset releases it.
+* **One tile at a time.** Only the highest row is ever held. Holding a top tile
+  ignores the tiles below it, so a release delay on a lower row cannot keep a
+  second note down, and a hand resting at the top keeps its row while the other
+  hand moves underneath.
 * **Survives fast movements.** A hand moving faster than
   `tracking.fast_motion` (per frame) bypasses smoothing so the key does not
   trail behind the hand, and a hand missed for a frame or two because of motion
@@ -59,9 +63,11 @@ special hardware.
   The side tab replaces hand detection with frame differencing, for a camera
   beside the player where a hand is edge-on and the landmark model keeps losing
   it: anything that moves in front of the camera counts as input, the highest
-  moving region picks the row, and a region that stops moving keeps its height
-  held for `side.hold_frames` frames, so resting a hand at a height holds the
-  key. `t` in the preview switches tabs (or start on it with `--tab side`).
+  region picks the row, and a region that stops moving keeps its height held
+  for `side.hold_frames` frames, so resting a hand at a height holds the key.
+  Each region is held on its own, so a still hand at the top keeps its row
+  while the other hand keeps moving below it. `t` in the preview switches
+  tabs (or start on it with `--tab side`).
   The two tabs are independent: the side tab has its own frame history, blobs
   and mapper, and the front detection is untouched while it is showing.
 * **Both hands stay registered when they cross.** MediaPipe labels handedness
@@ -273,7 +279,7 @@ the effective values. The interesting knobs:
 | `side` | `hold_frames` | frames a stopped blob keeps its height held |
 | `zones` | `hysteresis` | sticky band around a boundary (`0` = press on the crossing frame) |
 | `zones` | `min_dwell_ms` | how long a new row must persist (`0` = instant) |
-| `zones` | `release_delay_ms` | how long a left row stays held (`0` = release instantly) |
+| `zones` | `release_delay_ms` | how long a left row stays held after the hand leaves the band (`0` = release instantly) |
 | `zones` | `dead_zone` | untiled strip at the bottom of the band; a hand there holds nothing |
 | `zones` | `hold_ms` | how long a stopped hand keeps its key (`0` = indefinitely) |
 | `output` | `backend` | `uinput` (default), `ydotool` or `dry-run` |

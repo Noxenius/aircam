@@ -71,6 +71,27 @@ def test_the_hold_expires() -> None:
     assert tr.detect(frame()) == []  # miss 3 > hold_frames
 
 
+def test_the_hold_is_tracked_per_blob() -> None:
+    # A still hand at the top must keep its height while the other hand keeps
+    # moving below it: the hold cannot be a single frame-wide flag.
+    def two(bottom: int) -> np.ndarray:
+        img = frame()
+        img[4:20, 20:100] = 255
+        img[bottom:bottom + 16, 20:100] = 255
+        return img
+
+    tr = tracker(hold_frames=3)
+    tr.detect(frame())
+    tr.detect(two(70))
+    # Only the lower region moves now; the top one is unchanged.
+    blobs = tr.detect(two(74))
+    top = blobs[0]
+    assert top.stale
+    assert top.y == pytest.approx(12 / 96, abs=0.02)
+    assert any(not blob.stale and blob.y > 0.5 for blob in blobs)
+    assert pick_blob(blobs) is top
+
+
 def test_tiny_movement_is_ignored() -> None:
     tr = tracker(min_area=0.2)
     tr.detect(frame())
@@ -84,10 +105,16 @@ def test_pick_blob_takes_the_highest_moving_blob() -> None:
     assert pick_blob([low, high]) is high
 
 
-def test_pick_blob_prefers_movement_over_a_held_height() -> None:
-    # A held-over blob must not outrank one that is actually moving, even when
-    # the held one is higher.
+def test_pick_blob_keeps_the_held_top_blob_over_a_moving_lower_one() -> None:
+    # Height decides first: a hand resting at the top keeps its key even while
+    # the other hand is still moving below it.
     held = SideBlob(x=0.5, y=0.1, width=0.2, height=0.1, area=0.02, stale=True)
+    moving = SideBlob(x=0.5, y=0.4, width=0.2, height=0.1, area=0.02)
+    assert pick_blob([held, moving]) is held
+
+
+def test_pick_blob_prefers_movement_when_both_are_at_the_same_height() -> None:
+    held = SideBlob(x=0.5, y=0.4, width=0.2, height=0.1, area=0.02, stale=True)
     moving = SideBlob(x=0.5, y=0.4, width=0.2, height=0.1, area=0.02)
     assert pick_blob([held, moving]) is moving
 

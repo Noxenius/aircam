@@ -111,8 +111,19 @@ def test_a_still_hand_keeps_its_zone_until_the_hold_expires() -> None:
 def test_release_delay_keeps_the_old_zone_held() -> None:
     m = mapper(release_delay=0.05)
     assert m.update(0.05, 0.0) == {0}
-    assert m.update(0.95, 0.02) == {0, 5}
+    # Moving down releases the top row and takes the bottom one: only one row is
+    # ever held, and the delay cannot keep both down at once.
+    assert m.update(0.95, 0.02) == {5}
     assert m.update(0.95, 0.2) == {5}
+
+
+def test_only_the_highest_row_is_ever_held() -> None:
+    # A release delay on a lower row must not double a note while the hand is
+    # already in a higher one.
+    m = mapper(release_delay=0.05)
+    assert m.update(0.95, 0.0) == {5}
+    assert m.update(0.05, 0.02) == {0}
+    assert m.update(0.05, 0.2) == {0}
 
 
 def test_min_dwell_filters_short_excursions() -> None:

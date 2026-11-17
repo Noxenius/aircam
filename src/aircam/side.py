@@ -43,14 +43,18 @@ class SideTracker:
     cfg: SideConfig = field(default_factory=SideConfig)
     _previous: np.ndarray | None = None
     _last: SideBlob | None = None
-    _missing: int = 0
+    # Blobs carried over from earlier frames, with how many frames each has been
+    # missing. They are tracked one by one so a still hand at the top keeps its
+    # height while the other hand keeps moving below it.
+    _held: list[tuple[SideBlob, int]] = field(default_factory=list)
 
     def detect(self, image_bgr: np.ndarray, timestamp: float = 0.0) -> list[SideBlob]:
         """Return the moving blobs in this frame, highest first.
 
-        A frame with no movement returns the held-over blob for
-        ``cfg.hold_frames`` frames, so a hand that stops at a height keeps the
-        key it was holding instead of releasing it.
+        A blob that stops moving is carried over for ``cfg.hold_frames`` frames
+        with ``stale`` set, so a hand that stops at a height keeps the key it was
+        holding. Carrying it per blob matters when both hands are in frame: the
+        still top hand must not vanish just because the lower one is moving.
         """
 
         gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
@@ -89,28 +93,32 @@ class SideTracker:
                 )
             )
 
-        if blobs:
-            self._missing = 0
-            blobs.sort(key=lambda b: b.y)
-            self._last = blobs[0]
-            return blobs
+        self._held = self._carry_over(blobs)
+        found = [blob for blob, _ in self._held]
+        found.sort(key=lambda b: b.y)
+        self._last = found[0] if found else None
+        return found
 
-        self._missing += 1
-        if self._last is not None and self._missing <= max(0, int(self.cfg.hold_frames)):
-            held = self._last
-            return [
-                SideBlob(
-                    x=held.x,
-                    y=held.y,
-                    width=held.width,
-                    height=held.height,
-                    area=held.area,
-                    stale=True,
-                )
-            ]
-        if self._missing > max(0, int(self.cfg.hold_frames)):
-            self._last = None
-        return []
+    def _carry_over(self, blobs: list[SideBlob]) -> list[tuple[SideBlob, int]]:
+        """Keep stopped blobs alive, one frame at a time.
+
+        A held blob that a fresh blob overlaps is replaced by that fresh one: the
+        movement was this hand, not a second one. Everything else ages, and a
+        blob older than ``hold_frames`` is dropped so a hand that really left
+        does release.
+        """
+
+        limit = max(0, int(self.cfg.hold_frames))
+        kept: list[tuple[SideBlob, int]] = []
+        for held, missing in self._held:
+            if any(_overlaps(held, fresh) for fresh in blobs):
+                continue
+            missing += 1
+            if missing <= limit:
+                kept.append((_stale(held), missing))
+        for fresh in blobs:
+            kept.append((fresh, 0))
+        return kept
 
     @property
     def last(self) -> SideBlob | None:
@@ -119,20 +127,51 @@ class SideTracker:
     def reset(self) -> None:
         self._previous = None
         self._last = None
-        self._missing = 0
+        self._held.clear()
 
     def close(self) -> None:
         self.reset()
 
 
+def _stale(blob: SideBlob) -> SideBlob:
+    """A copy of ``blob`` marked as held over from an earlier frame."""
+
+    return SideBlob(
+        x=blob.x,
+        y=blob.y,
+        width=blob.width,
+        height=blob.height,
+        area=blob.area,
+        stale=True,
+    )
+
+
+def _overlaps(first: SideBlob, second: SideBlob) -> bool:
+    """True when two blobs cover mostly the same area of the frame."""
+
+    ax0, ax1 = first.x - first.width / 2, first.x + first.width / 2
+    ay0, ay1 = first.y - first.height / 2, first.y + first.height / 2
+    bx0, bx1 = second.x - second.width / 2, second.x + second.width / 2
+    by0, by1 = second.y - second.height / 2, second.y + second.height / 2
+    overlap_w = min(ax1, bx1) - max(ax0, bx0)
+    overlap_h = min(ay1, by1) - max(ay0, by0)
+    if overlap_w <= 0 or overlap_h <= 0:
+        return False
+    overlap = overlap_w * overlap_h
+    smaller = min(first.width * first.height, second.width * second.height)
+    return smaller > 0 and overlap / smaller >= 0.3
+
+
 def pick_blob(blobs: list[SideBlob]) -> SideBlob | None:
-    """The blob that drives the input: the highest one that is still moving.
+    """The blob that drives the input: the highest one.
 
     Two hands in front of a sideways camera produce two blobs. Only the higher
     one may hold a key, which is the same rule the front path uses, so a lower
-    hand cannot double a note. A held-over blob loses to a fresh one.
+    hand cannot double a note. Height decides first: a blob held over at the top
+    keeps the key even while a lower blob is still moving, because otherwise the
+    top note would drop the moment the other hand moved.
     """
 
     if not blobs:
         return None
-    return min(blobs, key=lambda b: (b.stale, b.y))
+    return min(blobs, key=lambda b: (b.y, b.stale))

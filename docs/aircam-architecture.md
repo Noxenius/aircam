@@ -77,7 +77,7 @@ frame ─► grey ─► blur ─► absdiff(previous) ─► threshold ─► o
                                                                     │
                               blobs (highest first) ◄─ contours ◄────┘
                                     │
-                          pick_blob (highest, moving first)
+                          pick_blob (highest first)
                                     │
                           side_mapper.update(y) ─► KeyState
 ```
