@@ -18,18 +18,37 @@ from .side import SideTracker, pick_blob
 from .tracker import HandTracker, ModelError, pick_hand
 
 PAUSE_KEY = "/"
-# Pause and quit are deliberately not letters: the default row keys are
-# ``b n c v z x`` (segatools IR_0..IR_5), and a row key that is also a preview
-# control gets typed back into the focused preview by the virtual keyboard.
-# Neither ``/`` nor ``\`` is on a row, so they cannot collide.
+# Preview controls must stay off every key chunithm itself binds, because the
+# virtual keyboard types into the focused window (usually the preview) and the
+# game's own input path can type the same keys back. segatools' backflow config
+# binds IR_0..IR_5 to ``z x c v b n`` and the 32 slider cells to
+# ``a s d f g h j k l q w e r t y u`` (two cells per key), so the only letters
+# left are ``i m o p``. Pause and quit are the two punctuation keys, which no
+# binding uses.
+SEGATOOLS_IR_KEYS = ("z", "x", "c", "v", "b", "n")
+SEGATOOLS_SLIDER_KEYS = (
+    "a", "s", "d", "f", "g", "h", "j", "k", "l", "q",
+    "w", "e", "r", "t", "y", "u",
+)
 PAUSE_KEYS = ("/",)
 QUIT_KEY = "\\"
-QUIT_KEYS = ("\\", "q", "esc")
-# ``c`` is air row 3 now, so calibration moved to a key no row uses.
-CALIBRATE_KEY = "k"
-SKELETON_KEY = "h"
+# ``q`` is slider cell 19/20, so it quit aircam mid-song and had to go.
+QUIT_KEYS = ("\\", "esc")
+CALIBRATE_KEY = "i"
+SKELETON_KEY = "o"
 MIRROR_KEY = "m"
-TAB_KEY = "t"
+TAB_KEY = "p"
+
+# Every character the preview reacts to. Kept together so a test can prove none
+# of them is a chunithm binding.
+CONTROL_KEYS = (
+    *PAUSE_KEYS,
+    *QUIT_KEYS,
+    CALIBRATE_KEY,
+    SKELETON_KEY,
+    MIRROR_KEY,
+    TAB_KEY,
+)
 
 # Seconds the bottom-left notice stays on screen before it fades out.
 NOTICE_SECONDS = 2.5

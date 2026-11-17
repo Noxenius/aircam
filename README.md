@@ -66,7 +66,7 @@ special hardware.
   region picks the row, and a region that stops moving keeps its height held
   for `side.hold_frames` frames, so resting a hand at a height holds the key.
   Each region is held on its own, so a still hand at the top keeps its row
-  while the other hand keeps moving below it. `t` in the preview switches
+  while the other hand keeps moving below it. `p` in the preview switches
   tabs (or start on it with `--tab side`).
   The two tabs are independent: the side tab has its own frame history, blobs
   and mapper, and the front detection is untouched while it is showing.
@@ -130,7 +130,7 @@ special hardware.
   line, the live hand skeleton and the keys currently held. Every detected hand
   is drawn, including one held over from a brief miss or one too small to trust
   for input (marked with an extra ring). The preview is optional
-  (`--no-preview`), and the skeleton can be toggled with `h`.
+  (`--no-preview`), and the skeleton can be toggled with `o`.
 * Reopens the camera when the stream drops, and reloads `config.toml` while
   running (`systemctl --user reload aircam`, or just save the file).
 
@@ -151,10 +151,12 @@ aircam doctor --probe                            # checks camera, model, keys, d
 aircam run                                       # starts tracking
 ```
 
-`aircam` downloads the ~8 MB hand model on first run. Press `\` (or `q`/`Esc`)
-in the preview to quit, `/` to pause output, `t` to switch between the front and
-side tabs, `k` to recalibrate the height band and `h` to toggle the skeleton. In
-two-hand mode `m` flips left and right.
+`aircam` downloads the ~8 MB hand model on first run. Press `\` (or `Esc`) in the
+preview to quit, `/` to pause output, `p` to switch between the front and side
+tabs, `i` to recalibrate the height band and `o` to toggle the skeleton. In
+two-hand mode `m` flips left and right. Every control is deliberately off the
+keys chunithm binds, so none of them can fire mid-song (see
+[Preview controls](#preview-controls)).
 
 To start it with your desktop session:
 
@@ -188,6 +190,27 @@ aircam run --simple          # one key (space) for the whole band
 If you use a different chuniio key configuration, match it with `aircam keys`
 to look up names and `aircam test` to check the game sees the presses.
 
+## Preview controls
+
+The preview reacts to a handful of keys. They are deliberately chosen from the
+letters segatools does **not** bind, because the virtual keyboard types into the
+focused window and a control that is also a game key would fire mid-song:
+
+| key | action |
+| --- | --- |
+| `/` | pause / resume output |
+| `\` or `Esc` | quit |
+| `p` | switch front / side tab |
+| `i` | recalibrate the height band |
+| `o` | toggle the skeleton |
+| `m` | swap left/right (two-hand mode) |
+
+segatools' backflow config takes `z x c v b n` for `IR_0..IR_5` and
+`a s d f g h j k l q w e r t y u` for the 32 slider cells, so the only letters
+left are `i`, `m`, `o` and `p`. `q` used to quit aircam and is a slider cell, so
+it no longer does. `tests/test_engine.py::test_no_preview_control_is_a_chunithm_binding`
+guards the rule.
+
 ## Height line and tiles
 
 Only one number matters: the hand's height. The preview draws a horizontal line
@@ -196,7 +219,7 @@ line crosses into a tile, that tile's key goes down; the moment it leaves, the
 key goes up. There is no dwell time, no hysteresis and no release delay in the
 default path, so the press lands on the same frame as the crossing.
 
-The skeleton is decoration for setting up: `h` toggles it, and it is skipped
+The skeleton is decoration for setting up: `o` toggles it, and it is skipped
 entirely when the preview is off, because only the palm height feeds the input.
 
 ## Two-hand mode
@@ -220,7 +243,7 @@ owns the key and the lower hand's key is released. That matches how air notes ar
 played one at a time and stops a stray second hand from doubling every note.
 
 The threshold is calibrated the same way as the row band: sweep one hand from
-above to below the line (`aircam calibrate`, or `k` in the preview) and the
+above to below the line (`aircam calibrate`, or `i` in the preview) and the
 midpoint of the sweep is stored. `zones.hysteresis` gives the line a sticky band
 so a hand resting on it does not flicker, and `zones.release_delay_ms` keeps the
 key held for a moment after the hand drops.
@@ -234,7 +257,7 @@ you sit far away, sweep your hand once:
 aircam calibrate --seconds 5
 ```
 
-or press `k` in the preview and sweep your hand from the highest row you can
+or press `i` in the preview and sweep your hand from the highest row you can
 reach to the lowest. The band is saved to the config.
 
 ## Configuration
@@ -408,10 +431,10 @@ is found.
 
 **The preview pauses itself when the hand reaches a row** - it no longer can:
 the virtual keyboard types into the focused window (usually the preview), so a
-row key that is also a preview control would trigger it. Pause is `/` and quit is
-`\`, neither of which is on a row, and the engine also ignores its own air keys
-when reading preview controls. If you remap a row onto `k`, `h` or `m`, those
-are filtered too.
+row key that is also a preview control would trigger it. The engine ignores its
+own air keys when reading preview controls, and every shipped control is off the
+keys chunithm binds. If you remap a row onto `i`, `o` or `m`, those are filtered
+too.
 
 **The preview window has a toolbar** - it does not: the window is created with
 `WINDOW_GUI_NORMAL`, which drops the pan/zoom/save buttons and the status bar.

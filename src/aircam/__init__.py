@@ -1,3 +1,3 @@
 """aircam - turn hand height in front of a webcam into held keyboard keys."""
 
-__version__ = "0.8.1"
+__version__ = "0.8.2"

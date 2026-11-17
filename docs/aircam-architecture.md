@@ -85,7 +85,7 @@ frame ─► grey ─► blur ─► absdiff(previous) ─► threshold ─► o
 Only the highest moving blob drives a key, the same rule as the front path, so
 a lower hand cannot double a note. A blob that stops moving keeps its last
 height for `side.hold_frames` frames, which is what holds the key while a hand
-rests at a height. `Engine.tab` selects the path; `t` switches it and releases
+rests at a height. `Engine.tab` selects the path; `p` switches it and releases
 every key first. The side tab has its own `SideTracker`, its own `ZoneMapper`
 (`side_mapper`) and its own frame history, so the front detection, mapper,
 gates and hold-over state are never touched while it is showing.
@@ -148,8 +148,8 @@ ring when stale or weak), ghost hands when nothing is detected, and a HUD with
 FPS, inference time, backend, mode and status. The HUD box is a fixed size and
 position — `hud_box()` sizes it for the tallest line count the tab can reach —
 and starts a gap below the tab strip.
-`Preview.show()` returns `(open, key)`; the engine maps `\`/`q`/`esc` to
-quit, `/` to pause, `k` to calibrate, `h` to toggle the skeleton and `m` to
+`Preview.show()` returns `(open, key)`; the engine maps `\`/`esc` to
+quit, `/` to pause, `i` to calibrate, `o` to toggle the skeleton and `m` to
 mirror in `hands` mode. The window is created with `WINDOW_GUI_NORMAL`, which
 drops the Qt toolbar. `--no-preview` skips all of it, which is what the service
 unit and the headless tests use.

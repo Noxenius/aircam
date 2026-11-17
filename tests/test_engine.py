@@ -6,7 +6,15 @@ import pytest
 from aircam import keymap
 from aircam.camera import CameraError, Frame
 from aircam.config import Config
-from aircam.engine import Calibration, Engine, PAUSE_KEYS, QUIT_KEYS
+from aircam.engine import (
+    CONTROL_KEYS,
+    Calibration,
+    Engine,
+    PAUSE_KEYS,
+    QUIT_KEYS,
+    SEGATOOLS_IR_KEYS,
+    SEGATOOLS_SLIDER_KEYS,
+)
 from aircam.output import DryRunKeyboard
 from aircam.tracker import Hand
 
@@ -297,7 +305,7 @@ def test_the_row_key_is_not_read_back_as_a_preview_control() -> None:
     assert engine._is_air_key("v") is True
     assert engine._is_air_key("b") is True
     assert engine._is_air_key("q") is False
-    assert engine._is_air_key("k") is False
+    assert engine._is_air_key("i") is False
 
 
 def test_pause_is_slash_and_quit_is_backslash() -> None:
@@ -309,6 +317,23 @@ def test_pause_is_slash_and_quit_is_backslash() -> None:
     assert engine._is_air_key("\\") is False
     # `p` is row 4, so it pauses nothing any more.
     assert "p" not in PAUSE_KEYS
+    # `q` is slider cell 19/20 in segatools, so it must not quit any more.
+    assert "q" not in QUIT_KEYS
+
+
+def test_no_preview_control_is_a_chunithm_binding() -> None:
+    # The game and the virtual keyboard share a window, so a control that is
+    # also an air row or a slider cell would fire mid-song. segatools binds
+    # IR_0..IR_5 and 32 slider cells; every control has to stay off both.
+    engine, _ = make_rows_two_hand_engine([0.5] * 2, [None] * 2)
+    bound = set(SEGATOOLS_IR_KEYS) | set(SEGATOOLS_SLIDER_KEYS)
+    bound |= set(engine.cfg.zones.keys)
+    bound |= {engine.cfg.zones.left_key, engine.cfg.zones.right_key}
+    for key in CONTROL_KEYS:
+        assert key not in bound, f"{key} is a chunithm binding"
+    # And the engine's own filter must not swallow any of them either.
+    for key in CONTROL_KEYS:
+        assert engine._is_air_key(key) is False
 
 
 def test_calibration_needs_movement() -> None:
@@ -635,7 +660,7 @@ def test_the_skeleton_notice_fades_after_a_moment(monkeypatch) -> None:
 
     # 'h' toggles the skeleton; the notice lands in the corner on the next
     # frame, because the key is handled after this frame is already drawn.
-    engine.preview.key = "h"
+    engine.preview.key = "o"
     assert engine._handle_preview(image, [], None, set(), 100.0)
     engine.preview.key = None
     assert engine._handle_preview(image, [], None, set(), 100.05)
@@ -664,7 +689,7 @@ def test_switching_tabs_does_not_write_to_the_bottom_left(monkeypatch) -> None:
     engine.cfg.ui.preview_fps = 0.0
     image = np.zeros((48, 64, 3), np.uint8)
 
-    engine.preview.key = "t"
+    engine.preview.key = "p"
     assert engine._handle_preview(image, [], None, set(), 100.0)
     assert engine.tab == "side"
     assert seen[-1] == ""

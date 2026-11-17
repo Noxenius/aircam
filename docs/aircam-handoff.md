@@ -4,9 +4,9 @@ Everything needed to pick this up again later: what it is, how it is installed,
 how one camera frame becomes a held key, every tuning knob, what was measured,
 and what is still broken.
 
-Version at time of writing: **0.8.1** (`eacad16` for 0.6.0 plus the HUD
-polish, the segatools keys, the indefinite hold and the single-row rule). Test
-suite: **208 passed**, `pyflakes` clean.
+Version at time of writing: **0.8.2** (`eacad16` for 0.6.0 plus the HUD
+polish, the segatools keys, the indefinite hold, the single-row rule and the
+free preview controls). Test suite: **209 passed**, `pyflakes` clean.
 
 - Source: [`src/aircam/`](../src/aircam/)
 - User-facing docs: [`README.md`](../README.md)
@@ -251,7 +251,7 @@ clamped/validated in `__post_init__`.
 | key | default | notes |
 | --- | --- | --- |
 | `preview` | `true` | |
-| `show_skeleton` | `true` | `h` toggles it |
+| `show_skeleton` | `true` | `o` toggles it |
 | `window` | `"aircam"` | |
 | `scale` | `1.0` | `0.25 .. 2.0` |
 | `preview_fps` | `30.0` | redraw rate; `0` = every frame |
@@ -423,7 +423,7 @@ frame ─► grey ─► blur ─► absdiff(previous) ─► threshold ─► o
 Only the highest moving blob drives a key, so a lower hand cannot double a
 note. A blob that stops moving keeps its last height for `side.hold_frames`
 frames, which holds the key while a hand rests at a height. `Engine.tab`
-selects the path; `t` switches it and releases every key first. The side tab
+selects the path; `p` switches it and releases every key first. The side tab
 owns its `SideTracker`, its `ZoneMapper` (`side_mapper`) and its frame history,
 so the front detection, mapper, gates and hold-over state are untouched while
 it is showing.
@@ -439,8 +439,8 @@ only for calibration and skeleton notices, and it fades after
 `NOTICE_SECONDS`. The window uses `WINDOW_NORMAL | WINDOW_GUI_NORMAL`, which
 removes the Qt toolbar (pan/zoom/save) and status bar.
 
-Keys: `/` pause, `t` switch tab, `k` calibrate, `h` skeleton, `m` mirror (hands
-mode only), `\` quit (also `q`, `Esc`). The engine ignores any character that is
+Keys: `/` pause, `p` switch tab, `i` calibrate, `o` skeleton, `m` mirror (hands
+mode only), `\` quit (also `Esc`). The engine ignores any character that is
 one of its own air keys (`_is_air_key` / `_collect_air_codes`), because the
 virtual keyboard types into the focused window — usually the preview.
 
@@ -496,8 +496,8 @@ that a regression; aircam alone sustains the numbers above.
 ```bash
 /tmp/opencode/flakevenv/bin/python -m pyflakes src tests
 SP=$(ls -d ~/.local/share/aircam/venv/lib/python*/site-packages)
-PYTHONPATH="$SP" python3 -m pytest -q                # 208 passed
-~/.local/bin/aircam --version                       # aircam 0.8.1
+PYTHONPATH="$SP" python3 -m pytest -q                # 209 passed
+~/.local/bin/aircam --version                       # aircam 0.8.2
 systemctl --user is-active aircam.service           # active
 ```
 
@@ -551,9 +551,10 @@ Tests that pin the behaviour described above:
 - **MediaPipe native logging** is silenced by `util.silenced_stderr`; a raw
   `Camera.open()` outside that context still prints one harmless
   `ioctl(VIDIOC_QBUF): Bad file descriptor`.
-- **Row keys and preview controls collide** if remapped onto `k`, `h` or `m`;
-  the engine filters its own air keys, but pause/quit are deliberately `/` and
-  `\` because neither is on a row.
+- **Row keys and preview controls collide** if remapped onto `i`, `o` or `m`;
+  the engine filters its own air keys, but the shipped controls are picked to
+  stay off every segatools binding: `z x c v b n` (IR) and
+  `a s d f g h j k l q w e r t y u` (slider cells) are all taken.
 
 ---
 
@@ -572,6 +573,7 @@ Tests that pin the behaviour described above:
 | 0.7.0 | hold a stopped hand's key; untiled bottom dead zone releases instead of clamping |
 | 0.8.0 | segatools air keys (`b n c v z x`), calibrate moved to `k`, highest hand always wins, indefinite hold |
 | 0.8.1 | one row at a time: a top tile ignores the rows below it, per-blob side hold |
+| 0.8.2 | preview controls moved off every segatools binding (`q` no longer quits) |
 
 Commits: `f552986` (0.6.1 HUD), `eacad16` (0.6.0 side tab), `6077c17` (0.5.1),
 `60a88c8` (crossing), `743de07` (0.5.0), `a9e63af` (optical flow),
@@ -584,9 +586,10 @@ Commits: `f552986` (0.6.1 HUD), `eacad16` (0.6.0 side tab), `6077c17` (0.5.1),
 
 1. Drive a real game with the virtual keyboard and confirm the air notes land.
 2. Tune `zones.top` / `zones.bottom` and `threshold` for the actual camera
-   placement beside the iPad (`aircam calibrate`, or `k` in the preview).
+   placement beside the iPad (`aircam calibrate`, or `i` in the preview).
 3. If the camera is ever replaced with a 60 fps unit, re-check `camera.fps`,
    `tracking.max_width` and whether `hold_frames` can come down.
 4. If a MediaPipe build with a GPU delegate appears, try `tracking.delegate =
    "gpu"` and re-measure inference.
-5. If row keys are remapped, keep them off `/`, `\`, `k`, `h` and `m`.
+5. If row keys are remapped, keep them off `/`, `\`, `i`, `o` and `m`, and off
+   every segatools IR/slider binding.
