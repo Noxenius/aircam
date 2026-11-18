@@ -545,8 +545,9 @@ Tests that pin the behaviour described above:
 - **`UI_SET_PHYS` returns `EINVAL`** on this kernel. It stays best-effort and the
   failure is swallowed; the device still presents as `BUS_USB` with `EV_REP`.
 - **No live gameplay test in this session.** The pipeline was verified with the
-  real camera and `--stats`, but no game has been driven by the virtual keyboard
-  yet.
+  real camera and `--stats`, and the game now boots past the I/O check to the
+  slider screen with aircam and backflow running, but no song has been played
+  with the virtual keyboard yet.
 - **`ydotool` backend untested** beyond import (not installed).
 - **MediaPipe native logging** is silenced by `util.silenced_stderr`; a raw
   `Camera.open()` outside that context still prints one harmless
@@ -555,6 +556,15 @@ Tests that pin the behaviour described above:
   the engine filters its own air keys, but the shipped controls are picked to
   stay off every segatools binding: `z x c v b n` (IR) and
   `a s d f g h j k l q w e r t y u` (slider cells) are all taken.
+- **`ERROR 6401` / `I/O ボードがありません` is a backflow bug, not an aircam one.**
+  backflow's `uinput` builder never called `.vendor()`/`.product()`/`.bus()`, and
+  `uinput 0.1.3` leaves `uinput_user_dev.id` zeroed, so its keyboard, mouse and
+  gamepad all came up as `0000:0000`. Wine builds the HID instance path from
+  `VID_xxxx&PID_xxxx`, so all three collapsed onto one
+  `HID\VID_0000&PID_0000` node and only one interface was enumerated; the
+  leftover registry keys then survived backflow exiting. Fixed in backflow
+  `10f8a8b`: `BUS_USB`, vendor `0x1209`, products `0xA1C1`/`0xA1C2`/`0xA1C3`.
+  aircam is unaffected because it already claims `1209:a1c0`.
 
 ---
 
@@ -588,10 +598,10 @@ Commits: `f552986` (0.6.1 HUD), `eacad16` (0.6.0 side tab), `6077c17` (0.5.1),
 
 1. Drive a real game with the virtual keyboard and confirm the air notes land.
 2. Tune `zones.top` / `zones.bottom` and `threshold` for the actual camera
-   placement beside the iPad (`aircam calibrate`, or `i` in the preview).
+   placement beside the iPad (`aircam calibrate`, or `'` in the preview).
 3. If the camera is ever replaced with a 60 fps unit, re-check `camera.fps`,
    `tracking.max_width` and whether `hold_frames` can come down.
 4. If a MediaPipe build with a GPU delegate appears, try `tracking.delegate =
    "gpu"` and re-measure inference.
-5. If row keys are remapped, keep them off `/`, `\`, `i`, `o` and `m`, and off
-   every segatools IR/slider binding.
+5. If row keys are remapped, keep them off `/`, `\`, `.`, `'`, `;` and `m`, and
+   off every segatools IR/slider binding.
