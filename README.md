@@ -1,20 +1,24 @@
 # aircam
 
-Play CHUNITHM air notes with a webcam instead of an iPad.
+The webcam side of a CHUNITHM air-note controller.
 
 A camera watches your hand and turns its height into one of six held keys. Point
 it at yourself from the side, move your hand up and down, and the game sees an
 ordinary keyboard. No iPad app, no network, no special hardware — just a webcam
 and a Linux machine.
 
-This is the camera-based sibling of
-[Chunitroller](https://github.com/Noxenius/chunitroller), which does the same job
-from the iPad's touchscreen.
+Its companion is [Chunitroller](https://github.com/Noxenius/chunitroller): the
+same six air rows, played on an iPad instead of with a webcam.
 
-> **A note on how this was built:** this was vibe-coded. I wrote most of it by
-> prompting an AI assistant and then tuning things until the input felt right.
-> It's a hobby project that works well enough for me, not a polished product —
-> expect the occasional rough edge.
+> **Heads up:** this was vibe-coded. I wrote most of it by prompting an AI
+> assistant and then tweaking it until it worked. It's a hobby project, so
+> expect the odd rough edge — but it plays.
+
+## What it talks to
+
+There's no network and no server to run — the game just sees a keyboard. The
+rows are the same ones Chunitroller sends, top to bottom
+([see the bindings](#the-key-bindings)).
 
 ## How it feels to use
 
