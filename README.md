@@ -18,23 +18,13 @@ from the iPad's touchscreen.
 
 ## How it feels to use
 
-The preview window draws a horizontal line at your palm height and a small tile
-for each key. When the line enters a tile, that key goes down; when it leaves,
-the key comes up. There's no dwell time, hysteresis or release delay in the
-default setup, so the press lands on the same frame as the movement.
+The preview draws a line at your palm height and a tile for each key. When the
+line enters a tile the key goes down; when it leaves, the key comes up. A hand
+that stops in mid-air keeps its key, and lowering it into the strip below the
+lowest row releases it. Above the top row, you just stay in the top row.
 
-A few details that turned out to matter in practice:
-
-- A hand that stops in mid-air **keeps** its key. The landmark model tends to
-  drop a perfectly still hand, so losing sight of it must not release the key.
-- Going above the top row just stays in the top row. The bottom of the band is
-  an untiled strip — that's where you lower your hand to let go.
-- In two-hand mode only the higher hand plays. Otherwise a stray second hand
-  would double every note.
-- Fast movements are followed from the pixels when the model loses track, so a
-  quick flick still lands on the row you were aiming for.
-- Everything is reloaded from `config.toml` while the app runs, so you can tune
-  it without restarting.
+Config changes are picked up while the app runs, so you can tune it without
+restarting.
 
 ## Quick start (Ubuntu)
 
@@ -46,9 +36,8 @@ aircam doctor --probe                           # checks camera, model, keys, de
 aircam run                                      # starts tracking
 ```
 
-The hand model (~8 MB) downloads on first run. aircam starts **paused**, so a
-restart can't type into whatever window happens to be focused — press `/` in the
-preview to start playing. Press `\` (or `Esc`) to quit.
+The hand model (~8 MB) downloads on first run. aircam starts paused; press `/`
+in the preview to play, and `\` (or `Esc`) to quit.
 
 To have it come up with your desktop session:
 
@@ -59,8 +48,7 @@ systemctl --user enable --now aircam.service
 
 ## Preview controls
 
-These keys are deliberately chosen from the letters segatools does *not* bind,
-so a control can't accidentally fire mid-song:
+The preview reacts to a few keys:
 
 | key | action |
 | --- | --- |
@@ -74,9 +62,7 @@ so a control can't accidentally fire mid-song:
 
 ## The key bindings
 
-The six rows map to the segatools air bindings, top to bottom. In segatools
-`IR_0..IR_5` are `Z X C V B N`, and the rows follow Brokenithm's zone order
-`4, 5, 2, 3, 0, 1`:
+The six rows map to segatools' air bindings, top to bottom:
 
 | row | key | segatools |
 | --- | --- | --- |
@@ -94,8 +80,7 @@ aircam run --keys 1 2 3 4 5 6
 aircam run --simple          # one key (space) for the whole band
 ```
 
-Run `aircam keys` to look up key names, and `aircam test` to press each air key
-once if you want to check the game sees them.
+`aircam keys` lists key names and `aircam test` presses each air key once.
 
 ## Other ways to play
 
@@ -109,10 +94,9 @@ aircam run --mode hands --left-key a --right-key b --threshold 0.5
 `--mirror` (or `m` in the preview) swaps the hands if the camera sees them from
 the other side. To make it the default, run `aircam init --mode hands`.
 
-**The side tab** is for a camera beside you, where a hand is edge-on and the
-hand-landmark model keeps losing it. It watches for movement in the frame
-instead: whatever moves highest picks the row, and a hand that stops moving
-holds its height. Press `.` in the preview or start with `aircam run --tab side`.
+**The side tab** watches for movement instead of hand landmarks, which works
+better with a camera beside you. Whatever moves highest picks the row. Press
+`.` in the preview or start with `aircam run --tab side`.
 
 ## Calibration
 
@@ -128,12 +112,10 @@ to the lowest. The result is saved to the config.
 
 ## Config and commands
 
-`aircam init` creates `~/.config/aircam/config.toml`, and `aircam config show`
-prints everything currently in effect. The settings you're most likely to touch
-are `zones.keys`, `zones.mode`, `zones.top` / `zones.bottom`,
-`tracking.smoothing`, `zones.hysteresis` and `zones.min_dwell_ms` (both make a
-hand resting on a boundary less twitchy, at the cost of a little latency), and
-`output.backend` (`uinput` by default, or `ydotool` / `dry-run`).
+`aircam init` creates `~/.config/aircam/config.toml` and `aircam config show`
+prints the effective settings. Common ones are `zones.keys`, `zones.mode`,
+`zones.top` / `zones.bottom`, `tracking.smoothing`, `zones.hysteresis`,
+`zones.min_dwell_ms` and `output.backend` (`uinput`, `ydotool` or `dry-run`).
 
 Saving the file, or running `systemctl --user reload aircam`, applies changes
 straight away without reopening the camera.
@@ -142,7 +124,7 @@ straight away without reopening the camera.
 | --- | --- |
 | `aircam run` | track hands and hold keys |
 | `aircam doctor` | check camera, model, uinput access and key names |
-| `aircam doctor --probe` | also open the camera and keyboard and report what they really do |
+| `aircam doctor --probe` | also open the camera and keyboard and check them |
 | `aircam calibrate` | record the height band or two-hand threshold |
 | `aircam test` | press each air key once |
 | `aircam config show` | show the effective config |
