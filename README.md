@@ -1,8 +1,6 @@
 # aircam
 
-The Air Sensor side of a CHUNITHM controller.
-
-Use your webcam to get your hand's height and wirh that being able to trigger air notes without having to do that with only a touchscreen for an experience more like the real thing.
+The Air Sensor side of a CHUNITHM controller. Use your webcam to get your hand's height and wirh that being able to trigger air notes without having to do that with only a touchscreen for an experience more like the real thing.
 
 You can pair it with [Chunitroller](https://github.com/Noxenius/chunitroller): the ground slider will be captured using you iPad's touchscreen.
 
@@ -12,8 +10,7 @@ You can pair it with [Chunitroller](https://github.com/Noxenius/chunitroller): t
 
 ## What interacts with
 
-There's no network and no server to run — the game just sees a keyboard. The
-rows are the same ones Chunitroller sends, top to bottom
+It'a a virtual keyboard that sends regular keyboard inputs. The rows are the same ones Chunitroller sends, top to bottom
 ([see the bindings](#the-key-bindings)).
 
 ## How it works
