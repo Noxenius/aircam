@@ -1,26 +1,22 @@
 # aircam
 
-The webcam side of a CHUNITHM air-note controller.
+The Air Sensor side of a CHUNITHM controller.
 
-A camera watches your hand and turns its height into one of six held keys. Point
-it at yourself from the side, move your hand up and down, and the game sees an
-ordinary keyboard. No iPad app, no network, no special hardware — just a webcam
-and a Linux machine.
+Use your webcam to get your hand's height and wirh that being able to trigger air notes without having to do that with only a touchscreen for an experience more like the real thing.
 
-Its companion is [Chunitroller](https://github.com/Noxenius/chunitroller): the
-same six air rows, played on an iPad instead of with a webcam.
+You can pair it with [Chunitroller](https://github.com/Noxenius/chunitroller): the ground slider will be captured using you iPad's touchscreen.
 
-> **Heads up:** this was vibe-coded. I wrote most of it by prompting an AI
+> **Just to know:** this was vibe-coded. I wrote most of it by prompting an AI
 > assistant and then tweaking it until it worked. It's a hobby project, so
-> expect the odd rough edge — but it plays.
+> expect the odd rough edge — but it works.
 
-## What it talks to
+## What interacts with
 
 There's no network and no server to run — the game just sees a keyboard. The
 rows are the same ones Chunitroller sends, top to bottom
 ([see the bindings](#the-key-bindings)).
 
-## How it feels to use
+## How it works
 
 The preview draws a line at your palm height and a tile for each key. When the
 line enters a tile the key goes down; when it leaves, the key comes up. A hand
